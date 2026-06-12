@@ -1,0 +1,65 @@
+export const CONSTANTS = {
+  // World
+  WORLD_WIDTH: 480,
+  CHUNK_HEIGHT: 480,
+  CHUNKS_AHEAD: 3,
+  WALL_THICKNESS: 32,
+
+  // Player
+  PLAYER_SPEED: 160,
+  DASH_MULTIPLIER: 3,
+  DASH_DURATION: 400,
+  DASH_COOLDOWN: 800,
+  PLAYER_MAX_SANITY: 100,
+
+  // Props / direct sanity damage
+  SANITY_DAMAGE: 25,
+  PROJECTILE_SPEED: 200,
+  PROJECTILE_INTERVAL: 1500,
+  POPUP_INTERVAL: 2200,
+  POPUP_RISE_DURATION: 400,
+  POPUP_HOLD_DURATION: 600,
+
+  // Anxiety
+  ANXIETY_PER_DASH:    10,
+  ANXIETY_PER_COFFEE:   5,
+  ANXIETY_PER_CONTACT: 20,
+  ANXIETY_OVERFLOW_SANITY_HIT: 33,
+  SLOWDOWN_FACTOR:     0.4,
+  SLOWDOWN_DURATION:   2000,
+
+  // Level / clock
+  LEVEL_CHUNKS:        40,
+  CLOCK_START_SECONDS: 16 * 3600 + 59 * 60,
+
+  // Items
+  COFFEE_PER_CHUNK: 1,
+
+  // Scroll
+  SCROLL_SPEED_INITIAL: 60,
+  SCROLL_SPEED_MAX: 220,
+  SCROLL_RAMP: 2,
+
+  // Enemies
+  ENEMY_SPEED: 90,
+  ENEMY_SPAWN_INTERVAL: 2500,
+  ENEMY_WAVE_SIZE: 2,
+
+  // Difficulty per day
+  DIFFICULTY_RAMP: 0.2,
+
+  // Input
+  DOUBLE_TAP_WINDOW: 300,
+
+  // Speech bubbles (NPC popup text pool — edit here to customise)
+  SPEECH_BUBBLES: [
+    'Do you have a minute?',
+    'Quick question!',
+    'Can we sync?',
+    'I need this ASAP',
+    'Urgent!',
+    'Just one thing...',
+    'Do you have 5 minutes?',
+    'Can you hop on a call?',
+  ],
+};
