@@ -13,7 +13,28 @@ export const PLAYER_PALETTE = {
   C: 0x77451f, // briefcase
 };
 
-const TORSO = [
+// Shared leg poses (front/back views)
+const LEGS_IDLE = [
+  '.CCC.PP.PP......',
+  '.....PP.PP......',
+  '.....PP.PP......',
+  '.....KK.KK......',
+];
+const LEGS_WALK_A = [
+  '.CCC.PPP.PPP....',
+  '....PPP...PPP...',
+  '....PP.....PP...',
+  '....KK.....KK...',
+];
+const LEGS_WALK_B = [
+  '.CCC.PPPPPP.....',
+  '.....PPPP.......',
+  '.....PP.PP......',
+  '.....KK.KK......',
+];
+
+// Facing the camera (moving down)
+const FRONT_TORSO = [
   '....HHHHHH......',
   '...HHHHHHHH.....',
   '...HHHHHHHH.....',
@@ -30,28 +51,76 @@ const TORSO = [
   '.CCCPPPPPP......',
 ];
 
+// Facing away (moving up): all hair, no face or tie
+const BACK_TORSO = [
+  '....HHHHHH......',
+  '...HHHHHHHH.....',
+  '...HHHHHHHH.....',
+  '...HHHHHHHH.....',
+  '...HHHHHHHH.....',
+  '...HHHHHHHH.....',
+  '....SSSSSS......',
+  '....BBBBBB......',
+  '...BBBBBBBB.....',
+  '..SBBBBBBBBS....',
+  '..SBBBBBBBBS....',
+  '..S.BBBBBB.S....',
+  '.CC.PPPPPP......',
+  '.CCCPPPPPP......',
+];
+
+// Profile facing right (flipped horizontally for left)
+const SIDE_TORSO = [
+  '.....HHHHH......',
+  '....HHHHHHH.....',
+  '....HHHHHHH.....',
+  '....HHHSSSS.....',
+  '....HHHSGGG.....',
+  '....HHHSSSS.....',
+  '......SSSS......',
+  '......BBBB......',
+  '.....BBBBBB.....',
+  '.....BBBBBB.....',
+  '.....BBBBBB.....',
+  '......BBBB......',
+  '......PPPP.CC...',
+  '......PPPP.CCC..',
+];
+const SIDE_LEGS_IDLE = [
+  '......PPPP......',
+  '......PPPP......',
+  '......PP.PP.....',
+  '......KK.KK.....',
+];
+const SIDE_LEGS_WALK_A = [
+  '.....PPPPPP.....',
+  '.....PP..PPP....',
+  '....PP.....PP...',
+  '....KK.....KK...',
+];
+const SIDE_LEGS_WALK_B = [
+  '......PPPP......',
+  '......PPP.......',
+  '......PP.P......',
+  '......KK.K......',
+];
+
 export const PLAYER_FRAMES = {
-  idle: [
-    ...TORSO,
-    '.CCC.PP.PP......',
-    '.....PP.PP......',
-    '.....PP.PP......',
-    '.....KK.KK......',
-  ],
-  walkA: [
-    ...TORSO,
-    '.CCC.PPP.PPP....',
-    '....PPP...PPP...',
-    '....PP.....PP...',
-    '....KK.....KK...',
-  ],
-  walkB: [
-    ...TORSO,
-    '.CCC.PPPPPP.....',
-    '.....PPPP.......',
-    '.....PP.PP......',
-    '.....KK.KK......',
-  ],
+  front: {
+    idle:  [...FRONT_TORSO, ...LEGS_IDLE],
+    walkA: [...FRONT_TORSO, ...LEGS_WALK_A],
+    walkB: [...FRONT_TORSO, ...LEGS_WALK_B],
+  },
+  back: {
+    idle:  [...BACK_TORSO, ...LEGS_IDLE],
+    walkA: [...BACK_TORSO, ...LEGS_WALK_A],
+    walkB: [...BACK_TORSO, ...LEGS_WALK_B],
+  },
+  side: {
+    idle:  [...SIDE_TORSO, ...SIDE_LEGS_IDLE],
+    walkA: [...SIDE_TORSO, ...SIDE_LEGS_WALK_A],
+    walkB: [...SIDE_TORSO, ...SIDE_LEGS_WALK_B],
+  },
 };
 
 export const PLAYER_SPRITE_SCALE = 2; // 16x18 map -> 32x36 px texture
