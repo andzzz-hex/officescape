@@ -4,6 +4,7 @@ import StartScene from './scenes/StartScene.js';
 import GameScene from './scenes/GameScene.js';
 import GameOverScene from './scenes/GameOverScene.js';
 import DayEndScene from './scenes/DayEndScene.js';
+import EmailScene from './scenes/EmailScene.js';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -19,5 +20,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, StartScene, GameScene, GameOverScene, DayEndScene],
+  scene: [BootScene, StartScene, GameScene, GameOverScene, DayEndScene, EmailScene],
 });
