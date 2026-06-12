@@ -1,6 +1,6 @@
 export const CONSTANTS = {
   // World
-  WORLD_WIDTH: 480,
+  WORLD_WIDTH: 1920,
   CHUNK_HEIGHT: 480,
   CHUNKS_AHEAD: 3,
   WALL_THICKNESS: 32,

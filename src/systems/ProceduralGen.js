@@ -10,6 +10,7 @@ export class ProceduralGen {
     this.group = staticGroup;
     this._coffeeGroup = coffeeGroup;
     this._generated = new Set();
+    this._floorImages = [];
     this.exitSprite = null;
   }
 
@@ -51,13 +52,22 @@ export class ProceduralGen {
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const isWall = col < wallCols || col >= cols - wallCols;
-        const key = isWall ? ASSETS.TILE_WALL.key : ASSETS.TILE_FLOOR.key;
-        const sprite = this.group.create(
-          col * TILE + TILE / 2,
-          topY - row * TILE,
-          key
-        );
-        sprite._chunkIndex = index;
+        if (isWall) {
+          const sprite = this.group.create(
+            col * TILE + TILE / 2,
+            topY - row * TILE,
+            ASSETS.TILE_WALL.key
+          );
+          sprite._chunkIndex = index;
+        } else {
+          const img = this.scene.add.image(
+            col * TILE + TILE / 2,
+            topY - row * TILE,
+            ASSETS.TILE_FLOOR.key
+          );
+          img._chunkIndex = index;
+          this._floorImages.push(img);
+        }
       }
     }
 
@@ -102,6 +112,10 @@ export class ProceduralGen {
     this._coffeeGroup.getChildren()
       .filter(c => c._chunkIndex === index)
       .forEach(c => c.destroy());
+    this._floorImages = this._floorImages.filter(img => {
+      if (img._chunkIndex === index) { img.destroy(); return false; }
+      return true;
+    });
     this.group.refresh();
   }
 }
