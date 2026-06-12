@@ -33,7 +33,8 @@ export class EnemySpawner {
   update(player, scrollSpeed) {
     const cam = this.scene.cameras.main;
     const cullY = cam.scrollY + cam.height + 200;
-    const effectiveSpeed = CONSTANTS.ENEMY_SPEED * this._diffMultiplier + scrollSpeed;
+    const effectiveSpeed = CONSTANTS.ENEMY_SPEED * this._diffMultiplier
+      + scrollSpeed * CONSTANTS.ENEMY_SCROLL_FACTOR;
 
     this._enemies = this._enemies.filter(e => {
       if (!e.sprite.active) return false;
