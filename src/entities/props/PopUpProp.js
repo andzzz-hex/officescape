@@ -30,7 +30,10 @@ export class PopUpProp {
       onComplete: () => { sprite._active = true; },
     });
 
-    sprite.on('destroy', () => { if (text.active) text.destroy(); });
+    sprite.on('destroy', () => {
+      scene.tweens.killTweensOf([sprite, text]);
+      if (text.active) text.destroy();
+    });
 
     return sprite;
   }
