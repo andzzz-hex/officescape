@@ -1,5 +1,5 @@
 export const ASSETS = {
-  PLAYER:          { key: 'player',           w: 32, h: 32, color: 0x00ff88 },
+  PLAYER:          { key: 'player',           w: 32, h: 36, color: 0x00ff88, custom: true }, // pixel-art sprite, see sprites.js
   ENEMY:           { key: 'enemy',            w: 28, h: 28, color: 0xff3333 },
   PROP_PROJECTILE: { key: 'prop_projectile',  w: 20, h: 20, color: 0xff8800 },
   PROP_POPUP:      { key: 'prop_popup',       w: 28, h: 36, color: 0xff00ff },

@@ -38,6 +38,7 @@ new Phaser.Game({
   height: 854,
   parent: 'game',
   backgroundColor: '#1a1a2e',
+  pixelArt: true,
   physics: {
     default: 'arcade',
     arcade: { gravity: { y: 0 }, debug: false },
