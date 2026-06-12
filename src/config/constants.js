@@ -5,6 +5,14 @@ export const CONSTANTS = {
   CHUNKS_AHEAD: 3,
   WALL_THICKNESS: 32,
 
+  // Corridor (procedural winding walls, units in 32px tiles)
+  CORRIDOR_HALF_WIDTH: 13,
+  WALL_TILES: 2,
+
+  // Background
+  BG_PARALLAX: 0.5,
+  BG_DRIFT: 25,
+
   // Player
   PLAYER_SPEED: 160,
   DASH_MULTIPLIER: 3,
