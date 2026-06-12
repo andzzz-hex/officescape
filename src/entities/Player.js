@@ -8,6 +8,7 @@ export class Player {
     this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key, 'back-idle');
     this._facing = 'back';
     this.sprite.setDepth(5);
+    this.sprite.setScale(CONSTANTS.CHARACTER_SCALE);
     this.sprite.setCollideWorldBounds(false);
     this.sprite.body.setSize(24, 28, true);
 

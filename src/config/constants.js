@@ -14,6 +14,7 @@ export const CONSTANTS = {
   BG_DRIFT: 25,
 
   // Player
+  CHARACTER_SCALE: 1.1,
   PLAYER_SPEED: 160,
   DASH_MULTIPLIER: 3,
   DASH_DURATION: 400,
