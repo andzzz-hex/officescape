@@ -77,13 +77,18 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
-    // PopUp NPC → one anxiety hit each; stays visible until it scrolls off
+    // PopUp NPC → interruption: slows the player, who mutters a canned reply.
+    // One hit per NPC; it stays visible (dimmed) until it scrolls off.
     this.physics.add.overlap(
       this._player.sprite, this._popupGroup,
       (_, npc) => {
         if (npc._active && !npc._hit) {
           npc._hit = true;
           npc.setAlpha(0.5);
+          this._player.applySlowdown(CONSTANTS.NPC_SLOW_DURATION);
+          this._player.say(CONSTANTS.PLAYER_REPLIES[
+            Phaser.Math.Between(0, CONSTANTS.PLAYER_REPLIES.length - 1)
+          ]);
           this._player.addAnxiety(CONSTANTS.ANXIETY_PER_CONTACT);
           this._checkBurnout();
         }

@@ -20,6 +20,25 @@ export class Player {
     this._slowTimer = 0;
     this._boostFactor = 1;
     this._boostTimer = 0;
+    this._bubble = null;
+    this._bubbleTimer = 0;
+  }
+
+  applySlowdown(duration) {
+    this._slowed = true;
+    this._slowTimer = Math.max(this._slowTimer, duration);
+  }
+
+  // Show a short speech bubble above the player (replaces any current one)
+  say(message) {
+    if (this._bubble) this._bubble.destroy();
+    this._bubble = this.scene.add.text(this.sprite.x, this.sprite.y - 22, message, {
+      fontSize: '9px',
+      fill: '#ffffff',
+      backgroundColor: '#1c4d33',
+      padding: { x: 3, y: 2 },
+    }).setDepth(7).setOrigin(0.5, 1);
+    this._bubbleTimer = CONSTANTS.PLAYER_BUBBLE_DURATION;
   }
 
   _speedFactor() {
@@ -111,6 +130,17 @@ export class Player {
       if (this._boostTimer <= 0) {
         this._boostFactor = 1;
         this.sprite.clearTint();
+      }
+    }
+
+    if (this._bubble) {
+      this._bubbleTimer -= delta;
+      if (this._bubbleTimer <= 0) {
+        this._bubble.destroy();
+        this._bubble = null;
+      } else {
+        this._bubble.setPosition(this.sprite.x, this.sprite.y - 22);
+        if (this._bubbleTimer < 300) this._bubble.setAlpha(this._bubbleTimer / 300);
       }
     }
   }
