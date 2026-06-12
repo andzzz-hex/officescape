@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { ASSETS } from '../../config/assets.js';
 import { CONSTANTS } from '../../config/constants.js';
+import { NPC_SPRITES } from '../../config/sprites.js';
 
 export class PopUpProp {
   constructor(scene, group, x, y) {
     const startY = y - 50;
-    const sprite = group.create(x, startY, ASSETS.PROP_POPUP.key);
+    const variant = NPC_SPRITES[Phaser.Math.Between(0, NPC_SPRITES.length - 1)];
+    const sprite = group.create(x, startY, variant.key);
     sprite.setDepth(3);
     sprite._active = false;
     sprite._hit = false;
