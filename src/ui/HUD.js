@@ -46,6 +46,14 @@ export class HUD {
     scene.events.on('sanityChanged',  this._onSanityChanged,  this);
     scene.events.on('anxietyChanged', this._onAnxietyChanged, this);
     scene.events.on('anxietyOverflow', this._onOverflow, this);
+
+    // Scene restarts do NOT clear scene.events listeners — without this,
+    // every new day leaves a stale HUD crashing on its destroyed texts
+    scene.events.once('shutdown', () => {
+      scene.events.off('sanityChanged',  this._onSanityChanged,  this);
+      scene.events.off('anxietyChanged', this._onAnxietyChanged, this);
+      scene.events.off('anxietyOverflow', this._onOverflow, this);
+    });
   }
 
   _onSanityChanged(hp) {

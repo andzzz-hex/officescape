@@ -67,6 +67,22 @@ export const CONSTANTS = {
   // Input
   DOUBLE_TAP_WINDOW: 300,
 
+  // NPC interruption (hitting a popup NPC)
+  NPC_SLOW_DURATION: 1500,
+  PLAYER_BUBBLE_DURATION: 1400,
+
+  // Player replies when interrupted by an NPC (edit here to customise)
+  PLAYER_REPLIES: [
+    'Absolutely!',
+    'First thing tomorrow',
+    "Let's circle back",
+    'On it!',
+    "I'll ping you",
+    'Sounds good!',
+    'Noted.',
+    'Will do!',
+  ],
+
   // Speech bubbles (NPC popup text pool — edit here to customise)
   SPEECH_BUBBLES: [
     'Do you have a minute?',
