@@ -7,10 +7,11 @@ const COLS = Math.floor(CONSTANTS.WORLD_WIDTH / TILE);
 const ROWS = Math.floor(CONSTANTS.CHUNK_HEIGHT / TILE);
 
 export class ProceduralGen {
-  constructor(scene, staticGroup, coffeeGroup) {
+  constructor(scene, staticGroup, coffeeGroup, day = 1) {
     this.scene = scene;
     this.group = staticGroup;
     this._coffeeGroup = coffeeGroup;
+    this._extraFurniture = Math.min((day - 1) * CONSTANTS.FURNITURE_PER_DAY, 6);
     this._generated = new Set();
     this.exitSprite = null;
   }
@@ -108,7 +109,7 @@ export class ProceduralGen {
     }
 
     // Office furniture obstacles, varied footprints, kept inside the corridor
-    const propCount = Phaser.Math.Between(5, 8);
+    const propCount = Phaser.Math.Between(5, 8) + this._extraFurniture;
     for (let p = 0; p < propCount; p++) {
       const f = FURNITURE[Phaser.Math.Between(0, FURNITURE.length - 1)];
       const row = Phaser.Math.Between(1, ROWS - 2);

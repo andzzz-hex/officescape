@@ -50,11 +50,11 @@ export default class GameScene extends Phaser.Scene {
     // Systems + entities
     this._clock        = new ClockSystem();
     this._scroll       = new ScrollSystem(diff);
-    this._procGen      = new ProceduralGen(this, this._staticGroup, this._coffeeGroup);
+    this._procGen      = new ProceduralGen(this, this._staticGroup, this._coffeeGroup, this._day);
     this._input        = new InputSystem(this);
     this._player       = new Player(this, this._procGen.corridorAt(700).centerX, 700);
     this._enemySpawner = new EnemySpawner(this, this._enemyGroup, diff, this._procGen);
-    this._propSpawner  = new PropSpawner(this, this._projectileGroup, this._popupGroup, this._procGen);
+    this._propSpawner  = new PropSpawner(this, this._projectileGroup, this._popupGroup, this._procGen, this._day);
     this._hud          = new HUD(this, this._day);
 
     // Generate initial chunks (this also places the exit door eventually)
@@ -124,11 +124,12 @@ export default class GameScene extends Phaser.Scene {
   update(_time, delta) {
     if (this._gameOver) return;
 
-    // The whole game gradually speeds up as time passes
+    // The whole game gradually speeds up as time passes; each day starts faster
     this._elapsedMs += delta;
     const speedup = Math.min(
       CONSTANTS.GAME_SPEEDUP_MAX,
-      1 + (this._elapsedMs / 1000) * CONSTANTS.GAME_SPEEDUP_RATE
+      1 + (this._day - 1) * CONSTANTS.DAY_START_SPEEDUP
+        + (this._elapsedMs / 1000) * CONSTANTS.GAME_SPEEDUP_RATE
     );
     this.physics.world.timeScale = 1 / speedup;
 
