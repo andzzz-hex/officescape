@@ -15,12 +15,12 @@ export class PopUpProp {
       Phaser.Math.Between(0, CONSTANTS.SPEECH_BUBBLES.length - 1)
     ];
     const text = scene.add.text(x, startY - 36, bubbleText, {
-      fontSize: '9px',
+      fontSize: CONSTANTS.BUBBLE_FONT_SIZE,
       fill: '#ffffff',
       backgroundColor: '#333333',
-      padding: { x: 3, y: 2 },
-      wordWrap: { width: 100 },
-    }).setDepth(6).setOrigin(0.5, 1);
+      padding: CONSTANTS.BUBBLE_PADDING,
+      wordWrap: { width: CONSTANTS.BUBBLE_WRAP_WIDTH },
+    }).setDepth(6).setOrigin(0.5, 1).setAlpha(CONSTANTS.BUBBLE_ALPHA);
 
     // Pop up, then remain in place until culled off screen by PropSpawner
     scene.tweens.add({
