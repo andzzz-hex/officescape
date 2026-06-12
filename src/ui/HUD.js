@@ -22,8 +22,12 @@ export class HUD {
     // ── Anxiety bar ─────────────────────────────────────────
     scene.add.rectangle(LEFT, 36, BAR_W, BAR_H, 0x222222)
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH);
-    this._anxietyFg = scene.add.rectangle(LEFT, 36, 0, BAR_H, 0xffcc00)
+    // Full-width rect scaled by scaleX — a 0-width rect can't be resized
+    // via setDisplaySize (scale = display/original divides by zero)
+    this._anxietyFg = scene.add.rectangle(LEFT, 36, BAR_W, BAR_H, 0xfff3a0)
       .setOrigin(0, 0).setScrollFactor(0).setDepth(DEPTH + 1);
+    this._anxietyFg.scaleX = 0;
+    this._blinkTween = null;
     this._anxietyLabel = scene.add.text(LEFT + BAR_W + 6, 36, 'ANXIETY  0%', {
       fontSize: '10px', fill: '#ffcc00', fontFamily: 'monospace',
     }).setScrollFactor(0).setDepth(DEPTH + 1);
@@ -65,11 +69,28 @@ export class HUD {
   }
 
   _onAnxietyChanged(pct) {
-    const ratio = pct / 100;
-    this._anxietyFg.setDisplaySize(BAR_W * ratio, BAR_H);
-    const color = ratio > 0.7 ? 0xff4400 : 0xffcc00;
-    this._anxietyFg.setFillStyle(color);
+    const ratio = Phaser.Math.Clamp(pct / 100, 0, 1);
+    this._anxietyFg.scaleX = ratio;
+
+    // Light yellow → burnt orange as it fills
+    const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+      Phaser.Display.Color.ValueToColor(0xfff3a0),
+      Phaser.Display.Color.ValueToColor(0xcc5500),
+      100, Math.round(ratio * 100)
+    );
+    this._anxietyFg.setFillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
     this._anxietyLabel.setText(`ANXIETY ${Math.round(pct)}%`);
+
+    // Blink above 80%
+    if (ratio > 0.8 && !this._blinkTween) {
+      this._blinkTween = this.scene.tweens.add({
+        targets: this._anxietyFg, alpha: 0.25, yoyo: true, repeat: -1, duration: 220,
+      });
+    } else if (ratio <= 0.8 && this._blinkTween) {
+      this._blinkTween.stop();
+      this._blinkTween = null;
+      this._anxietyFg.setAlpha(1);
+    }
   }
 
   _onOverflow() {
