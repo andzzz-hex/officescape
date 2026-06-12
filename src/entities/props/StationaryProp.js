@@ -1,8 +1,9 @@
-import { ASSETS } from '../../config/assets.js';
+import { FURNITURE } from '../../config/assets.js';
 
 export class StationaryProp {
-  constructor(group, x, y) {
-    const sprite = group.create(x, y, ASSETS.PROP_STATIC.key);
+  // asset: a FURNITURE entry (cubicle, desk, chair, printer); random if omitted
+  constructor(group, x, y, asset = FURNITURE[Math.floor(Math.random() * FURNITURE.length)]) {
+    const sprite = group.create(x, y, asset.key);
     sprite.refreshBody();
     return sprite;
   }

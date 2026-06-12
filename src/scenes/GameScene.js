@@ -73,11 +73,13 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
-    // PopUp NPC → anxiety
+    // PopUp NPC → one anxiety hit each; stays visible until it scrolls off
     this.physics.add.overlap(
       this._player.sprite, this._popupGroup,
       (_, npc) => {
-        if (npc._active) {
+        if (npc._active && !npc._hit) {
+          npc._hit = true;
+          npc.setAlpha(0.5);
           this._player.addAnxiety(CONSTANTS.ANXIETY_PER_CONTACT);
           this._checkBurnout();
         }
@@ -96,11 +98,12 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
-    // Coffee pickup → anxiety
+    // Coffee pickup → temporary speed boost (plus a small anxiety jolt)
     this.physics.add.overlap(
       this._player.sprite, this._coffeeGroup,
       (_, coffee) => {
         coffee.destroy();
+        this._player.applySpeedBoost(CONSTANTS.COFFEE_BOOST_FACTOR, CONSTANTS.COFFEE_BOOST_DURATION);
         this._player.addAnxiety(CONSTANTS.ANXIETY_PER_COFFEE);
       }
     );
