@@ -3,22 +3,20 @@ import { PopUpProp } from '../entities/props/PopUpProp.js';
 import { CONSTANTS } from '../config/constants.js';
 
 export class PropSpawner {
-  constructor(scene, projectileGroup, popupGroup) {
+  constructor(scene, projectileGroup, popupGroup, procGen = null) {
     this.scene = scene;
     this.projectileGroup = projectileGroup;
     this.popupGroup = popupGroup;
-
-    const innerLeft  = CONSTANTS.WALL_THICKNESS + 20;
-    const innerRight = CONSTANTS.WORLD_WIDTH - CONSTANTS.WALL_THICKNESS - 20;
+    this._procGen = procGen;
 
     scene.time.addEvent({
       delay: CONSTANTS.PROJECTILE_INTERVAL,
       loop: true,
       callback: () => {
         const cam = scene.cameras.main;
-        const x = Phaser.Math.Between(innerLeft, innerRight);
         const y = cam.scrollY - 30;
-        new ProjectileProp(this.projectileGroup, x, y);
+        const [left, right] = this._spawnRange(y);
+        new ProjectileProp(this.projectileGroup, Phaser.Math.Between(left, right), y);
       },
     });
 
@@ -27,11 +25,22 @@ export class PropSpawner {
       loop: true,
       callback: () => {
         const cam = scene.cameras.main;
-        const x = Phaser.Math.Between(innerLeft, innerRight);
         const y = cam.scrollY + 80;
-        new PopUpProp(scene, this.popupGroup, x, y);
+        const [left, right] = this._spawnRange(y);
+        new PopUpProp(scene, this.popupGroup, Phaser.Math.Between(left, right), y);
       },
     });
+  }
+
+  _spawnRange(y) {
+    if (this._procGen) {
+      const c = this._procGen.corridorAt(y);
+      return [c.leftX + 20, c.rightX - 20];
+    }
+    return [
+      CONSTANTS.WALL_THICKNESS + 20,
+      CONSTANTS.WORLD_WIDTH - CONSTANTS.WALL_THICKNESS - 20,
+    ];
   }
 
   update() {

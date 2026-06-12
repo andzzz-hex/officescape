@@ -3,10 +3,11 @@ import { Enemy } from '../entities/Enemy.js';
 import { CONSTANTS } from '../config/constants.js';
 
 export class EnemySpawner {
-  constructor(scene, group, diffMultiplier = 1) {
+  constructor(scene, group, diffMultiplier = 1, procGen = null) {
     this.scene = scene;
     this.group = group;
     this._diffMultiplier = diffMultiplier;
+    this._procGen = procGen;
     this._enemies = [];
 
     scene.time.addEvent({
@@ -20,8 +21,13 @@ export class EnemySpawner {
   _spawnWave() {
     const cam = this.scene.cameras.main;
     const spawnY = cam.scrollY + cam.height + 30;
-    const innerLeft  = CONSTANTS.WALL_THICKNESS + 20;
-    const innerRight = CONSTANTS.WORLD_WIDTH - CONSTANTS.WALL_THICKNESS - 20;
+    let innerLeft  = CONSTANTS.WALL_THICKNESS + 20;
+    let innerRight = CONSTANTS.WORLD_WIDTH - CONSTANTS.WALL_THICKNESS - 20;
+    if (this._procGen) {
+      const c = this._procGen.corridorAt(spawnY);
+      innerLeft  = c.leftX + 20;
+      innerRight = c.rightX - 20;
+    }
 
     for (let i = 0; i < CONSTANTS.ENEMY_WAVE_SIZE; i++) {
       const x = Phaser.Math.Between(innerLeft, innerRight);

@@ -3,6 +3,8 @@ import { ASSETS } from '../config/assets.js';
 import { CONSTANTS } from '../config/constants.js';
 
 const TILE = 32;
+const COLS = Math.floor(CONSTANTS.WORLD_WIDTH / TILE);
+const ROWS = Math.floor(CONSTANTS.CHUNK_HEIGHT / TILE);
 
 export class ProceduralGen {
   constructor(scene, staticGroup, coffeeGroup) {
@@ -10,8 +12,34 @@ export class ProceduralGen {
     this.group = staticGroup;
     this._coffeeGroup = coffeeGroup;
     this._generated = new Set();
-    this._floorImages = [];
     this.exitSprite = null;
+  }
+
+  // Corridor centre (in tile columns) for a global tile row. Layered sines
+  // keep it smooth, deterministic and independent of chunk generation order.
+  _centerCol(row) {
+    const amp = COLS / 2 - CONSTANTS.CORRIDOR_HALF_WIDTH - CONSTANTS.WALL_TILES - 1;
+    const s = 0.6 * Math.sin(row * 0.035) + 0.4 * Math.sin(row * 0.013 + 2);
+    return COLS / 2 + s * amp;
+  }
+
+  _corridorEdges(row) {
+    const c = this._centerCol(row);
+    return {
+      left:  Math.round(c - CONSTANTS.CORRIDOR_HALF_WIDTH),
+      right: Math.round(c + CONSTANTS.CORRIDOR_HALF_WIDTH),
+    };
+  }
+
+  // World-space corridor bounds at a given y — used by spawners and player placement.
+  corridorAt(y) {
+    const row = Math.round(-y / TILE);
+    const { left, right } = this._corridorEdges(row);
+    return {
+      centerX: ((left + right) / 2 + 0.5) * TILE,
+      leftX:   left  * TILE + TILE / 2,
+      rightX:  right * TILE + TILE / 2,
+    };
   }
 
   update(playerY) {
@@ -34,7 +62,7 @@ export class ProceduralGen {
     if (index === CONSTANTS.LEVEL_CHUNKS) {
       const exitY = -(index * CONSTANTS.CHUNK_HEIGHT) + CONSTANTS.CHUNK_HEIGHT / 2;
       this.exitSprite = this.scene.physics.add.sprite(
-        CONSTANTS.WORLD_WIDTH / 2,
+        this.corridorAt(exitY).centerX,
         exitY,
         ASSETS.EXIT_DOOR.key
       );
@@ -44,42 +72,29 @@ export class ProceduralGen {
       return;
     }
 
-    const topY     = -index * CONSTANTS.CHUNK_HEIGHT;
-    const cols     = Math.floor(CONSTANTS.WORLD_WIDTH / TILE);
-    const rows     = Math.floor(CONSTANTS.CHUNK_HEIGHT / TILE);
-    const wallCols = Math.floor(CONSTANTS.WALL_THICKNESS / TILE);
-
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        const isWall = col < wallCols || col >= cols - wallCols;
-        if (isWall) {
-          const sprite = this.group.create(
-            col * TILE + TILE / 2,
-            topY - row * TILE,
-            ASSETS.TILE_WALL.key
-          );
+    // Winding corridor walls: WALL_TILES-thick ribbons hugging each edge
+    for (let row = 0; row < ROWS; row++) {
+      const g = index * ROWS + row;
+      const y = -g * TILE;
+      const { left, right } = this._corridorEdges(g);
+      for (let t = 1; t <= CONSTANTS.WALL_TILES; t++) {
+        for (const col of [left - t, right + t]) {
+          if (col < 0 || col >= COLS) continue;
+          const sprite = this.group.create(col * TILE + TILE / 2, y, ASSETS.TILE_WALL.key);
           sprite._chunkIndex = index;
-        } else {
-          const img = this.scene.add.image(
-            col * TILE + TILE / 2,
-            topY - row * TILE,
-            ASSETS.TILE_FLOOR.key
-          );
-          img._chunkIndex = index;
-          this._floorImages.push(img);
         }
       }
     }
 
-    const innerStart = wallCols;
-    const innerEnd   = cols - wallCols - 1;
-    const propCount  = Phaser.Math.Between(2, 5);
+    const propCount = Phaser.Math.Between(2, 5);
     for (let p = 0; p < propCount; p++) {
-      const col = Phaser.Math.Between(innerStart, innerEnd);
-      const row = Phaser.Math.Between(1, rows - 2);
+      const row = Phaser.Math.Between(1, ROWS - 2);
+      const g = index * ROWS + row;
+      const { left, right } = this._corridorEdges(g);
+      const col = Phaser.Math.Between(left + 1, right - 1);
       const prop = this.group.create(
         col * TILE + TILE / 2,
-        topY - row * TILE,
+        -g * TILE,
         ASSETS.PROP_STATIC.key
       );
       prop._chunkIndex = index;
@@ -88,11 +103,13 @@ export class ProceduralGen {
 
     // Scatter coffee items
     for (let c = 0; c < CONSTANTS.COFFEE_PER_CHUNK; c++) {
-      const col = Phaser.Math.Between(innerStart, innerEnd);
-      const row = Phaser.Math.Between(1, rows - 2);
+      const row = Phaser.Math.Between(1, ROWS - 2);
+      const g = index * ROWS + row;
+      const { left, right } = this._corridorEdges(g);
+      const col = Phaser.Math.Between(left + 1, right - 1);
       const coffee = this._coffeeGroup.create(
         col * TILE + TILE / 2,
-        topY - row * TILE,
+        -g * TILE,
         ASSETS.COFFEE.key
       );
       coffee._chunkIndex = index;
@@ -112,10 +129,6 @@ export class ProceduralGen {
     this._coffeeGroup.getChildren()
       .filter(c => c._chunkIndex === index)
       .forEach(c => c.destroy());
-    this._floorImages = this._floorImages.filter(img => {
-      if (img._chunkIndex === index) { img.destroy(); return false; }
-      return true;
-    });
     this.group.refresh();
   }
 }

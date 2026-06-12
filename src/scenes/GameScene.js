@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ASSETS } from '../config/assets.js';
 import { CONSTANTS } from '../config/constants.js';
 import { Player } from '../entities/Player.js';
 import { InputSystem } from '../systems/InputSystem.js';
@@ -28,6 +29,13 @@ export default class GameScene extends Phaser.Scene {
     this.physics.world.setBounds(0, -WORLD_HALF_H, CONSTANTS.WORLD_WIDTH, WORLD_HALF_H * 2 + 854);
     this.cameras.main.setBounds(0, -WORLD_HALF_H, CONSTANTS.WORLD_WIDTH, WORLD_HALF_H * 2 + 854);
 
+    // Slowly drifting parallax background (fixed to camera, texture scrolls)
+    this._bg = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, ASSETS.TILE_FLOOR.key)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(0);
+    this._bgDrift = 0;
+
     // Physics groups
     this._staticGroup     = this.physics.add.staticGroup();
     this._enemyGroup      = this.physics.add.group();
@@ -40,9 +48,9 @@ export default class GameScene extends Phaser.Scene {
     this._scroll       = new ScrollSystem(diff);
     this._procGen      = new ProceduralGen(this, this._staticGroup, this._coffeeGroup);
     this._input        = new InputSystem(this);
-    this._player       = new Player(this, CONSTANTS.WORLD_WIDTH / 2, 700);
-    this._enemySpawner = new EnemySpawner(this, this._enemyGroup, diff);
-    this._propSpawner  = new PropSpawner(this, this._projectileGroup, this._popupGroup);
+    this._player       = new Player(this, this._procGen.corridorAt(700).centerX, 700);
+    this._enemySpawner = new EnemySpawner(this, this._enemyGroup, diff, this._procGen);
+    this._propSpawner  = new PropSpawner(this, this._projectileGroup, this._popupGroup, this._procGen);
     this._hud          = new HUD(this, this._day);
 
     // Generate initial chunks (this also places the exit door eventually)
@@ -112,6 +120,11 @@ export default class GameScene extends Phaser.Scene {
     } else {
       this._player.setVelocity(vx, vy);
     }
+
+    const cam = this.cameras.main;
+    this._bgDrift += CONSTANTS.BG_DRIFT * (delta / 1000);
+    this._bg.tilePositionX = cam.scrollX * CONSTANTS.BG_PARALLAX;
+    this._bg.tilePositionY = cam.scrollY * CONSTANTS.BG_PARALLAX - this._bgDrift;
 
     this._player.update(delta);
     this._clock.update(delta);
