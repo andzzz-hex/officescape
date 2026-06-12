@@ -76,6 +76,12 @@ export const CONSTANTS = {
   NPC_SLOW_DURATION: 1500,
   PLAYER_BUBBLE_DURATION: 1400,
 
+  // Speech bubble styling (all bubbles: enemies, NPCs, player replies)
+  BUBBLE_FONT_SIZE: '27px',
+  BUBBLE_ALPHA: 0.7,
+  BUBBLE_PADDING: { x: 9, y: 6 },
+  BUBBLE_WRAP_WIDTH: 300,
+
   // Player replies when interrupted by an NPC (edit here to customise)
   PLAYER_REPLIES: [
     'Absolutely!',

@@ -36,11 +36,11 @@ export class Player {
   say(message) {
     if (this._bubble) this._bubble.destroy();
     this._bubble = this.scene.add.text(this.sprite.x, this.sprite.y - 22, message, {
-      fontSize: '9px',
+      fontSize: CONSTANTS.BUBBLE_FONT_SIZE,
       fill: '#ffffff',
       backgroundColor: '#1c4d33',
-      padding: { x: 3, y: 2 },
-    }).setDepth(7).setOrigin(0.5, 1);
+      padding: CONSTANTS.BUBBLE_PADDING,
+    }).setDepth(7).setOrigin(0.5, 1).setAlpha(CONSTANTS.BUBBLE_ALPHA);
     this._bubbleTimer = CONSTANTS.PLAYER_BUBBLE_DURATION;
   }
 
@@ -167,7 +167,9 @@ export class Player {
         this._bubble = null;
       } else {
         this._bubble.setPosition(this.sprite.x, this.sprite.y - 22);
-        if (this._bubbleTimer < 300) this._bubble.setAlpha(this._bubbleTimer / 300);
+        if (this._bubbleTimer < 300) {
+          this._bubble.setAlpha(CONSTANTS.BUBBLE_ALPHA * this._bubbleTimer / 300);
+        }
       }
     }
   }

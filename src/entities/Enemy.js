@@ -14,12 +14,12 @@ export class Enemy {
       Phaser.Math.Between(0, CONSTANTS.SPEECH_BUBBLES.length - 1)
     ];
     this.text = scene.add.text(x, y - 20, bubbleText, {
-      fontSize: '9px',
+      fontSize: CONSTANTS.BUBBLE_FONT_SIZE,
       fill: '#ffffff',
       backgroundColor: '#333333',
-      padding: { x: 3, y: 2 },
-      wordWrap: { width: 100 },
-    }).setDepth(6).setOrigin(0.5, 1);
+      padding: CONSTANTS.BUBBLE_PADDING,
+      wordWrap: { width: CONSTANTS.BUBBLE_WRAP_WIDTH },
+    }).setDepth(6).setOrigin(0.5, 1).setAlpha(CONSTANTS.BUBBLE_ALPHA);
 
     // External destroys (cull) must also stop any in-flight dissolve tween,
     // or the tween keeps animating destroyed objects and crashes the loop
