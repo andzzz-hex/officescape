@@ -124,3 +124,90 @@ export const PLAYER_FRAMES = {
 };
 
 export const PLAYER_SPRITE_SCALE = 2; // 16x18 map -> 32x36 px texture
+
+// ── Popup NPC variants ─────────────────────────────────────────
+// Single front-facing frame each; PopUpProp picks one at random.
+
+export const NPC_SPRITES = [
+  {
+    // Stocky bald boss, navy suit, white shirt
+    key: 'npc_boss',
+    palette: {
+      S: 0xeac08e, N: 0x2e3a55, W: 0xf0f0f0, K: 0x1a1a1a,
+    },
+    map: [
+      '.....SSSS.......',
+      '....SSSSSS......',
+      '....SSSSSS......',
+      '....SSSSSS......',
+      '....SSSSSS......',
+      '.....SSSS.......',
+      '...NNNNNNNN.....',
+      '..NNNNWWNNNN....',
+      '..NNNNWWNNNN....',
+      '..NNNNNNNNNN....',
+      '..NNNNNNNNNN....',
+      '..NN.NNNN.NN....',
+      '..SS.NNNN.SS....',
+      '.....NNNN.......',
+      '....NNNNNN......',
+      '....NN..NN......',
+      '....NN..NN......',
+      '....KK..KK......',
+    ],
+  },
+  {
+    // Colleague with dark bob, burgundy blazer, dark skirt
+    key: 'npc_colleague',
+    palette: {
+      H: 0x3a2a1e, S: 0xeab98e, R: 0x7a2e3e, W: 0xf0f0f0, D: 0x2e2e38, K: 0x1a1a1a,
+    },
+    map: [
+      '....HHHHHH......',
+      '...HHHHHHHH.....',
+      '...HHHHHHHH.....',
+      '...HSSSSSSH.....',
+      '...HSSSSSSH.....',
+      '...HHSSSSHH.....',
+      '....HSSSSH......',
+      '....RRRRRR......',
+      '...RRRWWRRR.....',
+      '..RRRRWWRRRR....',
+      '..RRRRRRRRRR....',
+      '..R.RRRRRR.R....',
+      '..S.RRRRRR.S....',
+      '....DDDDDD......',
+      '....DDDDDD......',
+      '.....SS.SS......',
+      '.....SS.SS......',
+      '.....KK.KK......',
+    ],
+  },
+  {
+    // Blond intern, green sweater, khaki trousers
+    key: 'npc_intern',
+    palette: {
+      Y: 0xc9a14c, S: 0xeab98e, V: 0x3f7a4a, A: 0x9a8a64, K: 0x1a1a1a,
+    },
+    map: [
+      '....YYYYYY......',
+      '...YYYYYYYY.....',
+      '...YYYYYYYY.....',
+      '...YSSSSSSY.....',
+      '...YSSSSSSY.....',
+      '....SSSSSS......',
+      '....SSSSSS......',
+      '....VVVVVV......',
+      '...VVVVVVVV.....',
+      '..VVVVVVVVVV....',
+      '..VVVVVVVVVV....',
+      '..V.VVVVVV.V....',
+      '..S.VVVVVV.S....',
+      '....AAAAAA......',
+      '....AAAAAA......',
+      '....AA..AA......',
+      '....AA..AA......',
+      '....KK..KK......',
+    ],
+  },
+];

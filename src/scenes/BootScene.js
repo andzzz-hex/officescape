@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ASSETS } from '../config/assets.js';
-import { PLAYER_FRAMES, PLAYER_PALETTE, PLAYER_SPRITE_SCALE } from '../config/sprites.js';
+import { PLAYER_FRAMES, PLAYER_PALETTE, PLAYER_SPRITE_SCALE, NPC_SPRITES } from '../config/sprites.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -49,6 +49,10 @@ export default class BootScene extends Phaser.Scene {
         frameRate: 10,
         repeat: -1,
       });
+    }
+
+    for (const npc of NPC_SPRITES) {
+      this._buildPixelSprite(npc.key, [npc.map], ['idle'], npc.palette, PLAYER_SPRITE_SCALE);
     }
 
     this.scene.start('StartScene');
