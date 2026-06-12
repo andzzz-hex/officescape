@@ -8,6 +8,7 @@ export class PopUpProp {
     const variant = NPC_SPRITES[Phaser.Math.Between(0, NPC_SPRITES.length - 1)];
     const sprite = group.create(x, startY, variant.key);
     sprite.setDepth(3);
+    sprite.setScale(CONSTANTS.CHARACTER_SCALE);
     sprite._active = false;
     sprite._hit = false;
 
