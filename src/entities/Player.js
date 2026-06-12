@@ -4,9 +4,10 @@ import { CONSTANTS } from '../config/constants.js';
 export class Player {
   constructor(scene, x, y) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key);
+    this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key, 'idle');
     this.sprite.setDepth(5);
     this.sprite.setCollideWorldBounds(false);
+    this.sprite.body.setSize(24, 28, true);
 
     this.sanity = CONSTANTS.PLAYER_MAX_SANITY;
     this.anxiety = 0;
@@ -98,6 +99,14 @@ export class Player {
   }
 
   update(delta) {
+    const v = this.sprite.body.velocity;
+    if (Math.abs(v.x) > 5 || Math.abs(v.y) > 5) {
+      this.sprite.anims.play('player-walk', true);
+    } else if (this.sprite.anims.isPlaying) {
+      this.sprite.anims.stop();
+      this.sprite.setFrame('idle');
+    }
+
     if (this._dashing) {
       this._dashTimer -= delta;
       if (this._dashTimer <= 0) {
