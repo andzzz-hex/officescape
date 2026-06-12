@@ -25,24 +25,31 @@ export default class BootScene extends Phaser.Scene {
       g.destroy();
     }
 
+    const dirs = Object.keys(PLAYER_FRAMES); // front, back, side
+    const frameMaps = [];
+    const frameNames = [];
+    for (const dir of dirs) {
+      for (const pose of ['idle', 'walkA', 'walkB']) {
+        frameMaps.push(PLAYER_FRAMES[dir][pose]);
+        frameNames.push(`${dir}-${pose}`);
+      }
+    }
     this._buildPixelSprite(
-      ASSETS.PLAYER.key,
-      [PLAYER_FRAMES.idle, PLAYER_FRAMES.walkA, PLAYER_FRAMES.walkB],
-      ['idle', 'walkA', 'walkB'],
-      PLAYER_PALETTE,
-      PLAYER_SPRITE_SCALE
+      ASSETS.PLAYER.key, frameMaps, frameNames, PLAYER_PALETTE, PLAYER_SPRITE_SCALE
     );
-    this.anims.create({
-      key: 'player-walk',
-      frames: [
-        { key: ASSETS.PLAYER.key, frame: 'walkA' },
-        { key: ASSETS.PLAYER.key, frame: 'idle' },
-        { key: ASSETS.PLAYER.key, frame: 'walkB' },
-        { key: ASSETS.PLAYER.key, frame: 'idle' },
-      ],
-      frameRate: 10,
-      repeat: -1,
-    });
+    for (const dir of dirs) {
+      this.anims.create({
+        key: `player-walk-${dir}`,
+        frames: [
+          { key: ASSETS.PLAYER.key, frame: `${dir}-walkA` },
+          { key: ASSETS.PLAYER.key, frame: `${dir}-idle` },
+          { key: ASSETS.PLAYER.key, frame: `${dir}-walkB` },
+          { key: ASSETS.PLAYER.key, frame: `${dir}-idle` },
+        ],
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
 
     this.scene.start('StartScene');
   }

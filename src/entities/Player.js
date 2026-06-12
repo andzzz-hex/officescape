@@ -4,7 +4,8 @@ import { CONSTANTS } from '../config/constants.js';
 export class Player {
   constructor(scene, x, y) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key, 'idle');
+    this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key, 'back-idle');
+    this._facing = 'back';
     this.sprite.setDepth(5);
     this.sprite.setCollideWorldBounds(false);
     this.sprite.body.setSize(24, 28, true);
@@ -101,10 +102,18 @@ export class Player {
   update(delta) {
     const v = this.sprite.body.velocity;
     if (Math.abs(v.x) > 5 || Math.abs(v.y) > 5) {
-      this.sprite.anims.play('player-walk', true);
+      // Face the dominant movement axis: up = back view, down = front, else side
+      if (Math.abs(v.y) >= Math.abs(v.x)) {
+        this._facing = v.y < 0 ? 'back' : 'front';
+        this.sprite.setFlipX(false);
+      } else {
+        this._facing = 'side';
+        this.sprite.setFlipX(v.x < 0);
+      }
+      this.sprite.anims.play(`player-walk-${this._facing}`, true);
     } else if (this.sprite.anims.isPlaying) {
       this.sprite.anims.stop();
-      this.sprite.setFrame('idle');
+      this.sprite.setFrame(`${this._facing}-idle`);
     }
 
     if (this._dashing) {
