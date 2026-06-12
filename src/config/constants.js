@@ -63,6 +63,11 @@ export const CONSTANTS = {
 
   // Difficulty per day
   DIFFICULTY_RAMP: 0.2,
+  ENEMY_LEVEL_RAMP: 0.4,          // enemy speed gain across one level (0 → 100% progress)
+  FURNITURE_PER_DAY: 1,           // extra furniture pieces per chunk per day (capped)
+  POPUP_INTERVAL_DAY_FACTOR: 0.88, // popup spawn interval shrinks per day
+  POPUP_INTERVAL_MIN: 900,
+  DAY_START_SPEEDUP: 0.06,        // starting physics speedup added per day
 
   // Input
   DOUBLE_TAP_WINDOW: 300,

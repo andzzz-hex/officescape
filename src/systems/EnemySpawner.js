@@ -39,7 +39,12 @@ export class EnemySpawner {
   update(player, scrollSpeed) {
     const cam = this.scene.cameras.main;
     const cullY = cam.scrollY + cam.height + 200;
-    const effectiveSpeed = CONSTANTS.ENEMY_SPEED * this._diffMultiplier
+    // Enemies pick up the pace as the player progresses through the level
+    const progress = Phaser.Math.Clamp(
+      -player.sprite.y / (CONSTANTS.LEVEL_CHUNKS * CONSTANTS.CHUNK_HEIGHT), 0, 1
+    );
+    const effectiveSpeed =
+      CONSTANTS.ENEMY_SPEED * this._diffMultiplier * (1 + CONSTANTS.ENEMY_LEVEL_RAMP * progress)
       + scrollSpeed * CONSTANTS.ENEMY_SCROLL_FACTOR;
 
     this._enemies = this._enemies.filter(e => {
