@@ -8,6 +8,7 @@ export class PopUpProp {
     const sprite = group.create(x, startY, ASSETS.PROP_POPUP.key);
     sprite.setDepth(3);
     sprite._active = false;
+    sprite._hit = false;
 
     const bubbleText = CONSTANTS.SPEECH_BUBBLES[
       Phaser.Math.Between(0, CONSTANTS.SPEECH_BUBBLES.length - 1)
@@ -20,29 +21,13 @@ export class PopUpProp {
       wordWrap: { width: 100 },
     }).setDepth(6).setOrigin(0.5, 1);
 
-    // Tween sprite and text down together (relative +50)
+    // Pop up, then remain in place until culled off screen by PropSpawner
     scene.tweens.add({
       targets: [sprite, text],
       y: '+=50',
       duration: CONSTANTS.POPUP_RISE_DURATION,
       ease: 'Quad.easeOut',
-      onComplete: () => {
-        sprite._active = true;
-        scene.time.delayedCall(CONSTANTS.POPUP_HOLD_DURATION, () => {
-          sprite._active = false;
-          if (!sprite.active) return;
-          scene.tweens.add({
-            targets: [sprite, text],
-            y: '-=50',
-            duration: CONSTANTS.POPUP_RISE_DURATION,
-            ease: 'Quad.easeIn',
-            onComplete: () => {
-              if (sprite.active) sprite.destroy();
-              if (text.active) text.destroy();
-            },
-          });
-        });
-      },
+      onComplete: () => { sprite._active = true; },
     });
 
     sprite.on('destroy', () => { if (text.active) text.destroy(); });

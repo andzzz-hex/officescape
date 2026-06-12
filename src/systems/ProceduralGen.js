@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ASSETS } from '../config/assets.js';
+import { ASSETS, FURNITURE } from '../config/assets.js';
 import { CONSTANTS } from '../config/constants.js';
 
 const TILE = 32;
@@ -86,16 +86,20 @@ export class ProceduralGen {
       }
     }
 
+    // Office furniture obstacles, varied footprints, kept inside the corridor
     const propCount = Phaser.Math.Between(2, 5);
     for (let p = 0; p < propCount; p++) {
+      const f = FURNITURE[Phaser.Math.Between(0, FURNITURE.length - 1)];
       const row = Phaser.Math.Between(1, ROWS - 2);
       const g = index * ROWS + row;
       const { left, right } = this._corridorEdges(g);
-      const col = Phaser.Math.Between(left + 1, right - 1);
+      const minX = (left + 1) * TILE + f.w / 2;
+      const maxX = right * TILE - f.w / 2;
+      if (minX >= maxX) continue;
       const prop = this.group.create(
-        col * TILE + TILE / 2,
+        Phaser.Math.Between(Math.ceil(minX), Math.floor(maxX)),
         -g * TILE,
-        ASSETS.PROP_STATIC.key
+        f.key
       );
       prop._chunkIndex = index;
       prop.setDepth(2);

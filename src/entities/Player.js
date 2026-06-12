@@ -18,12 +18,24 @@ export class Player {
     this._invincibleTimer = 0;
     this._slowed = false;
     this._slowTimer = 0;
+    this._boostFactor = 1;
+    this._boostTimer = 0;
+  }
+
+  _speedFactor() {
+    return (this._slowed ? CONSTANTS.SLOWDOWN_FACTOR : 1) * this._boostFactor;
   }
 
   setVelocity(vx, vy) {
     if (this._dashing) return;
-    const f = this._slowed ? CONSTANTS.SLOWDOWN_FACTOR : 1;
+    const f = this._speedFactor();
     this.sprite.setVelocity(vx * f, vy * f);
+  }
+
+  applySpeedBoost(factor, duration) {
+    this._boostFactor = factor;
+    this._boostTimer = duration;
+    this.sprite.setTint(0xffe066);
   }
 
   triggerDash(vx, vy) {
@@ -32,7 +44,7 @@ export class Player {
     this._dashing = true;
     this._dashTimer = CONSTANTS.DASH_DURATION;
     this._dashCooldown = CONSTANTS.DASH_COOLDOWN;
-    const f = this._slowed ? CONSTANTS.SLOWDOWN_FACTOR : 1;
+    const f = this._speedFactor();
     this.sprite.setVelocity(
       vx * CONSTANTS.DASH_MULTIPLIER * f,
       vy * CONSTANTS.DASH_MULTIPLIER * f
@@ -91,6 +103,14 @@ export class Player {
       if (this._slowTimer <= 0) {
         this._slowed = false;
         if (!this._invincible) this.sprite.setAlpha(1);
+      }
+    }
+
+    if (this._boostTimer > 0) {
+      this._boostTimer -= delta;
+      if (this._boostTimer <= 0) {
+        this._boostFactor = 1;
+        this.sprite.clearTint();
       }
     }
   }

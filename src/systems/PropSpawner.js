@@ -50,5 +50,9 @@ export class PropSpawner {
     this.projectileGroup.getChildren().forEach(s => {
       if (s.active && s.y > cullBottom) s.destroy();
     });
+    // Popups stay visible until they scroll off the bottom, then go for good
+    this.popupGroup.getChildren().forEach(s => {
+      if (s.active && s.y > cullBottom) s.destroy();
+    });
   }
 }
