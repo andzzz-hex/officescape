@@ -38,6 +38,11 @@ export const CONSTANTS = {
   // Level / clock
   LEVEL_CHUNKS:        40,
   CLOCK_START_SECONDS: 16 * 3600 + 59 * 60,
+  CLOCK_TIME_SCALE:    10,
+
+  // Global speed-up as time passes (applied via physics timeScale)
+  GAME_SPEEDUP_RATE: 0.005,
+  GAME_SPEEDUP_MAX:  1.5,
 
   // Items
   COFFEE_PER_CHUNK: 1,

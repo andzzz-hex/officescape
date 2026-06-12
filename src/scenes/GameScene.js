@@ -19,10 +19,14 @@ export default class GameScene extends Phaser.Scene {
 
   init(data) {
     this._day = data.day || 1;
+    if (this._day === 1) this.registry.set('totalOvertime', 0);
   }
 
   create() {
     this._gameOver = false;
+    this._elapsedMs = 0;
+    this.physics.world.timeScale = 1;
+    this.cameras.main.fadeIn(500, 0, 0, 0);
 
     const diff = 1 + (this._day - 1) * CONSTANTS.DIFFICULTY_RAMP;
 
@@ -115,6 +119,14 @@ export default class GameScene extends Phaser.Scene {
   update(_time, delta) {
     if (this._gameOver) return;
 
+    // The whole game gradually speeds up as time passes
+    this._elapsedMs += delta;
+    const speedup = Math.min(
+      CONSTANTS.GAME_SPEEDUP_MAX,
+      1 + (this._elapsedMs / 1000) * CONSTANTS.GAME_SPEEDUP_RATE
+    );
+    this.physics.world.timeScale = 1 / speedup;
+
     const { vx, vy, dash } = this._input.getInput();
 
     if (dash) {
@@ -175,10 +187,18 @@ export default class GameScene extends Phaser.Scene {
     if (this._gameOver) return;
     this._gameOver = true;
     this._input.destroy();
-    this.time.delayedCall(300, () => {
+    this._player.sprite.setVelocity(0, 0);
+
+    const overtime = this._clock.overtimeSeconds;
+    const total = (this.registry.get('totalOvertime') || 0) + overtime;
+    this.registry.set('totalOvertime', total);
+
+    this.cameras.main.fadeOut(900, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
       this.scene.start('DayEndScene', {
         day: this._day,
-        overtimeSeconds: this._clock.overtimeSeconds,
+        overtimeSeconds: overtime,
+        totalOvertime: total,
       });
     });
   }

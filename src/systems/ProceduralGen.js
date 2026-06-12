@@ -58,17 +58,38 @@ export class ProceduralGen {
   _makeChunk(index) {
     this._generated.add(index);
 
-    // The exit chunk: just place the exit door, no tiles
+    // The exit chunk: corridor walls continue up to a bright opening that
+    // spans the corridor — crossing it ends the day. Nothing beyond it.
     if (index === CONSTANTS.LEVEL_CHUNKS) {
-      const exitY = -(index * CONSTANTS.CHUNK_HEIGHT) + CONSTANTS.CHUNK_HEIGHT / 2;
-      this.exitSprite = this.scene.physics.add.sprite(
-        this.corridorAt(exitY).centerX,
-        exitY,
-        ASSETS.EXIT_DOOR.key
-      );
-      this.exitSprite.setDepth(2);
-      this.exitSprite.body.setImmovable(true);
-      this.exitSprite.body.allowGravity = false;
+      const midRow = Math.floor(ROWS / 2);
+      for (let row = 0; row < midRow; row++) {
+        const g = index * ROWS + row;
+        const { left, right } = this._corridorEdges(g);
+        for (let t = 1; t <= CONSTANTS.WALL_TILES; t++) {
+          for (const col of [left - t, right + t]) {
+            if (col < 0 || col >= COLS) continue;
+            const sprite = this.group.create(col * TILE + TILE / 2, -g * TILE, ASSETS.TILE_WALL.key);
+            sprite._chunkIndex = index;
+          }
+        }
+      }
+
+      const gExit = index * ROWS + midRow;
+      const { left, right } = this._corridorEdges(gExit);
+      const rect = this.scene.add.rectangle(
+        ((left + right) / 2 + 0.5) * TILE,
+        -gExit * TILE,
+        (right - left + 1) * TILE,
+        TILE * 2,
+        ASSETS.EXIT_DOOR.color,
+        0.9
+      ).setDepth(2);
+      this.scene.physics.add.existing(rect, true);
+      this.scene.tweens.add({
+        targets: rect, alpha: 0.45, yoyo: true, repeat: -1, duration: 600,
+      });
+      this.exitSprite = rect;
+      this.group.refresh();
       return;
     }
 

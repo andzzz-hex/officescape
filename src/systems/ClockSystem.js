@@ -12,7 +12,8 @@ export class ClockSystem {
   }
 
   get currentSeconds() {
-    return CONSTANTS.CLOCK_START_SECONDS + Math.floor(this._elapsed / 1000);
+    return CONSTANTS.CLOCK_START_SECONDS
+      + Math.floor((this._elapsed / 1000) * CONSTANTS.CLOCK_TIME_SCALE);
   }
 
   get isOvertime() {
