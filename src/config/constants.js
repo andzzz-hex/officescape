@@ -6,7 +6,7 @@ export const CONSTANTS = {
   WALL_THICKNESS: 32,
 
   // Corridor (procedural winding walls, units in 32px tiles)
-  CORRIDOR_HALF_WIDTH: 13,
+  CORRIDOR_HALF_WIDTH: 7,
   WALL_TILES: 2,
 
   // Background
@@ -36,7 +36,7 @@ export const CONSTANTS = {
   SLOWDOWN_DURATION:   2000,
 
   // Level / clock
-  LEVEL_CHUNKS:        40,
+  LEVEL_CHUNKS:        15,
   CLOCK_START_SECONDS: 16 * 3600 + 59 * 60,
   CLOCK_TIME_SCALE:    10,
 

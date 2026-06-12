@@ -108,7 +108,7 @@ export class ProceduralGen {
     }
 
     // Office furniture obstacles, varied footprints, kept inside the corridor
-    const propCount = Phaser.Math.Between(2, 5);
+    const propCount = Phaser.Math.Between(5, 8);
     for (let p = 0; p < propCount; p++) {
       const f = FURNITURE[Phaser.Math.Between(0, FURNITURE.length - 1)];
       const row = Phaser.Math.Between(1, ROWS - 2);
