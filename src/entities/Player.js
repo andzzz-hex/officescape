@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { ASSETS } from '../config/assets.js';
 import { CONSTANTS } from '../config/constants.js';
 
@@ -56,7 +57,6 @@ export class Player {
   applySpeedBoost(factor, duration) {
     this._boostFactor = factor;
     this._boostTimer = duration;
-    this.sprite.setTint(0xffe066);
   }
 
   triggerDash(vx, vy) {
@@ -148,6 +148,15 @@ export class Player {
       if (this._boostTimer <= 0) {
         this._boostFactor = 1;
         this.sprite.clearTint();
+      } else {
+        // Caffeinated: pulse between deep and pale orange
+        const pulse = (Math.sin(this.scene.time.now * 0.015) + 1) / 2;
+        const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+          Phaser.Display.Color.ValueToColor(0xff7a00),
+          Phaser.Display.Color.ValueToColor(0xffd9a0),
+          100, Math.round(pulse * 100)
+        );
+        this.sprite.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
       }
     }
 
