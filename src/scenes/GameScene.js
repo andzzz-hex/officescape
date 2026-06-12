@@ -76,10 +76,13 @@ export default class GameScene extends Phaser.Scene {
       }
     );
 
-    // Chasing enemy → anxiety
+    // Chasing enemy → one-shot anxiety hit, then the enemy stops and dissolves
     this.physics.add.overlap(
       this._player.sprite, this._enemyGroup,
-      () => {
+      (_, enemySprite) => {
+        const enemy = enemySprite._enemy;
+        if (!enemy || enemy._dissolving) return;
+        enemy.dissolve();
         this._player.addAnxiety(CONSTANTS.ANXIETY_PER_CONTACT);
         this._checkBurnout();
       }
