@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { C } from './config/constants.js';
 import BootScene from './scenes/BootScene.js';
-import StartScene from './scenes/StartScene.js';
+import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
 import GameOverScene from './scenes/GameOverScene.js';
 import DayEndScene from './scenes/DayEndScene.js';
@@ -32,10 +33,10 @@ Phaser.Core.TimeStep.prototype.step = function (time) {
   }
 };
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
-  width: 480,
-  height: 854,
+  width: C.W,
+  height: C.H,
   parent: 'game',
   backgroundColor: '#1a1a2e',
   pixelArt: true,
@@ -47,5 +48,7 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, StartScene, GameScene, GameOverScene, DayEndScene, EmailScene],
+  scene: [BootScene, MenuScene, EmailScene, GameScene, DayEndScene, GameOverScene],
 });
+
+if (import.meta.env.DEV) window.__game = game; // handy for console debugging

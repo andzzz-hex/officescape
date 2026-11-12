@@ -1,109 +1,76 @@
-export const CONSTANTS = {
-  // World
-  WORLD_WIDTH: 1920,
-  CHUNK_HEIGHT: 480,
-  CHUNKS_AHEAD: 3,
-  WALL_THICKNESS: 32,
+// Global tuning knobs. Everything gameplay-related lives here so balance
+// tweaks never require touching logic.
+export const C = {
+  // Screen / world
+  W: 480,
+  H: 854,
+  TILE: 32,
+  COLS: 44,            // world width in tiles
+  WALL_TILES: 2,       // minimum wall thickness around the corridor
+  CHUNK_ROWS: 8,       // rows instantiated/culled together
 
-  // Corridor (procedural winding walls, units in 32px tiles)
-  CORRIDOR_HALF_WIDTH: 7,
-  WALL_TILES: 2,
-
-  // Background
-  BG_PARALLAX: 0.5,
-  BG_DRIFT: 25,
+  // Characters
+  CHARACTER_SCALE: 1.1,
 
   // Player
-  CHARACTER_SCALE: 1.1,
-  PLAYER_SPEED: 160,
-  DASH_MULTIPLIER: 3,
-  DASH_DURATION: 400,
+  PLAYER_SPEED: 175,
+  DASH_MULT: 3,
+  DASH_MS: 260,
   DASH_COOLDOWN: 800,
-  PLAYER_MAX_SANITY: 100,
+  DOUBLE_TAP: 280,
+  MAX_SANITY: 100,
+  HIT_INVULN_MS: 900,
 
-  // Props / direct sanity damage
-  SANITY_DAMAGE: 25,
-  PROJECTILE_SPEED: 200,
-  PROJECTILE_INTERVAL: 1500,
-  POPUP_INTERVAL: 2200,
-  POPUP_RISE_DURATION: 400,
+  // Stress ("anxiety")
+  STRESS_DECAY: 2.5,          // per second
+  STRESS_DASH: 8,
+  STRESS_OVERFLOW_HIT: 30,    // sanity lost on a panic attack
+  SLOW_FACTOR: 0.45,
 
-  // Anxiety
-  ANXIETY_PER_DASH:    10,
-  ANXIETY_PER_COFFEE:   5,
-  ANXIETY_PER_CONTACT: 20,
-  ANXIETY_OVERFLOW_SANITY_HIT: 33,
-  SLOWDOWN_FACTOR:     0.4,
-  SLOWDOWN_DURATION:   2000,
+  // Pickups
+  COFFEE_BOOST: 1.5,
+  COFFEE_MS: 3500,
+  DND_MS: 6000,
+  DONUT_HEAL: 20,
+  MAGNET_RADIUS: 110,
 
-  // Level / clock
-  LEVEL_CHUNKS:        15,
-  CLOCK_START_SECONDS: 16 * 3600 + 59 * 60,
-  CLOCK_TIME_SCALE:    10,
+  // Scoring
+  SCORE_ROW: 5,
+  SCORE_NOTE: 20,
+  SCORE_DODGE: 60,
+  COMBO_WINDOW: 2600,   // ms before the combo expires
+  COMBO_STEP: 5,        // pickups per multiplier level
+  COMBO_MAX_MULT: 8,
 
-  // Global speed-up as time passes (applied via physics timeScale)
-  GAME_SPEEDUP_RATE: 0.005,
-  GAME_SPEEDUP_MAX:  1.5,
+  // Clock: 1 real second = CLOCK_SCALE office seconds
+  CLOCK_SCALE: 10,
+  FIVE_PM: 17 * 3600,
 
-  // Items
-  COFFEE_PER_CHUNK: 1,
-  COFFEE_BOOST_FACTOR: 1.6,
-  COFFEE_BOOST_DURATION: 3000,
+  // Coworkers
+  CHATTER_SPEED: 118,
+  CHATTER_NOTICE: 175,
+  CHATTER_CHASE_MS: 5000,
+  MANAGER_NOTICE: 230,
+  MANAGER_CHARGE_SPEED: 350,
+  INTERN_SPEED: 115,
+  POPUP_NOTICE: 165,
+  EMAIL_SPEED: 215,
+  EMAIL_INTERVAL: 1900,
+  PAPER_SPEED: 230,
+  ROLLER_SPEED: 170,
+  VORTEX_RADIUS: 100,
+  VORTEX_PULL: 85,
 
-  // Scroll
-  SCROLL_SPEED_INITIAL: 60,
-  SCROLL_SPEED_MAX: 220,
-  SCROLL_RAMP: 2,
+  // The Boss (the relentless thing behind you)
+  BOSS_HEAD_START_MS: 2500,
+  BOSS_MAX_GAP: 380,    // boss never falls further behind than this (px)
 
-  // Enemies
-  ENEMY_SPEED: 30,
-  ENEMY_SCROLL_FACTOR: 0.5,
-  ENEMY_DISSOLVE_DURATION: 600,
-  ENEMY_SPAWN_INTERVAL: 2500,
-  ENEMY_WAVE_SIZE: 2,
-
-  // Difficulty per day
-  DIFFICULTY_RAMP: 0.2,
-  ENEMY_LEVEL_RAMP: 0.4,          // enemy speed gain across one level (0 → 100% progress)
-  FURNITURE_PER_DAY: 1,           // extra furniture pieces per chunk per day (capped)
-  POPUP_INTERVAL_DAY_FACTOR: 0.88, // popup spawn interval shrinks per day
-  POPUP_INTERVAL_MIN: 900,
-  DAY_START_SPEEDUP: 0.06,        // starting physics speedup added per day
-
-  // Input
-  DOUBLE_TAP_WINDOW: 300,
-
-  // NPC interruption (hitting a popup NPC)
-  NPC_SLOW_DURATION: 1500,
-  PLAYER_BUBBLE_DURATION: 1400,
-
-  // Speech bubble styling (all bubbles: enemies, NPCs, player replies)
+  // Speech bubbles (enemies, NPCs, player replies)
   BUBBLE_FONT_SIZE: '27px',
   BUBBLE_ALPHA: 0.7,
   BUBBLE_PADDING: { x: 9, y: 6 },
   BUBBLE_WRAP_WIDTH: 300,
+  PLAYER_BUBBLE_MS: 1400,
 
-  // Player replies when interrupted by an NPC (edit here to customise)
-  PLAYER_REPLIES: [
-    'Absolutely!',
-    'First thing tomorrow',
-    "Let's circle back",
-    'On it!',
-    "I'll ping you",
-    'Sounds good!',
-    'Noted.',
-    'Will do!',
-  ],
-
-  // Speech bubbles (NPC popup text pool — edit here to customise)
-  SPEECH_BUBBLES: [
-    'Do you have a minute?',
-    'Quick question!',
-    'Can we sync?',
-    'I need this ASAP',
-    'Urgent!',
-    'Just one thing...',
-    'Do you have 5 minutes?',
-    'Can you hop on a call?',
-  ],
+  FONT: 'monospace',
 };

@@ -1,119 +1,104 @@
 import Phaser from 'phaser';
-import { CONSTANTS } from '../config/constants.js';
-
-function pad(n) { return String(n).padStart(2, '0'); }
-
-function formatSeconds(totalSec) {
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (h) return `${h} h ${m} min`;
-  if (m) return `${m} min ${s} sec`;
-  return `${s} sec`;
-}
+import { C } from '../config/constants.js';
+import { RNG } from '../core/rng.js';
+import { Sfx } from '../core/audio.js';
+import { fmtClock, fmtDuration, fmtScore, hex } from '../core/run.js';
+import { currentTheme } from '../gfx/build.js';
+import { dayLabel, PERKS } from '../config/text.js';
+import { makeButton, uiText } from '../ui/widgets.js';
 
 function workLifeRating(overtime) {
+  if (overtime <= 0)    return { label: 'ON TIME!',   color: '#00ff88' };
   if (overtime <= 300)  return { label: 'Healthy',    color: '#00cc44' };
   if (overtime <= 900)  return { label: 'Concerning', color: '#ffcc00' };
   if (overtime <= 1800) return { label: 'Struggling', color: '#ff8800' };
   return                       { label: 'Emergency',  color: '#ff2222' };
 }
 
-function clockFromSeconds(totalSec) {
-  const h = Math.floor(totalSec / 3600) % 24;
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  return `${pad(h)}:${pad(m)}:${pad(s)}`;
-}
-
+// Made it to the elevator: tally the day, then pick a "benefit" (perk).
 export default class DayEndScene extends Phaser.Scene {
   constructor() {
     super('DayEndScene');
   }
 
   init(data) {
-    this._day = data.day || 1;
-    this._overtime = data.overtimeSeconds || 0;
-    this._totalOvertime = data.totalOvertime || this._overtime;
+    this.result = data;
   }
 
   create() {
-    const { width, height } = this.scale;
+    const run = this.registry.get('run');
+    const theme = currentTheme();
+    const ui = theme.ui;
+    const r = this.result;
+    const cx = C.W / 2;
     this.cameras.main.setBackgroundColor('#0a0a12');
+    this.cameras.main.fadeIn(400, 0, 0, 0);
+    Sfx.play('win');
 
-    const exitTime = clockFromSeconds(CONSTANTS.CLOCK_START_SECONDS + 60 + this._overtime);
-    const rating   = workLifeRating(this._overtime);
-
-    const fadeIn = (target, delay, duration = 800) => {
-      target.setAlpha(0);
-      this.tweens.add({ targets: target, alpha: 1, delay, duration });
+    let delay = 100;
+    const show = (o, step = 220) => {
+      o.setAlpha(0);
+      this.tweens.add({ targets: o, alpha: 1, delay, duration: 350 });
+      delay += step;
+      return o;
     };
 
-    const title = this.add.text(width / 2, height * 0.22, 'OUT OF OFFICE', {
-      fontSize: '44px',
-      fill: '#00ff88',
-      fontFamily: 'monospace',
-      stroke: '#003322',
-      strokeThickness: 4,
-    }).setOrigin(0.5);
-    fadeIn(title, 200, 1200);
+    show(uiText(this, cx, 62, 'OUT OF OFFICE', 42, ui.primary, { stroke: '#000000', strokeThickness: 5 }));
+    show(uiText(this, cx, 100, `${dayLabel(run.day)} survived`, 14, '#88aabb'));
 
-    const day = this.add.text(width / 2, height * 0.31, `Day ${this._day} survived`, {
-      fontSize: '16px', fill: '#88aabb', fontFamily: 'monospace',
-    }).setOrigin(0.5);
-    fadeIn(day, 900);
+    const rating = workLifeRating(r.overtime);
+    show(uiText(this, cx, 138, `You left at ${fmtClock(r.exitSecs)}`, 17, '#ffffff'));
+    show(uiText(this, cx, 164,
+      r.overtime ? `Overtime: ${fmtDuration(r.overtime)} — ${rating.label}` : `${rating.label} Work-life balance intact.`,
+      13, rating.color));
 
-    const left = this.add.text(width / 2, height * 0.42, `You left at ${exitTime}`, {
-      fontSize: '18px', fill: '#ffffff', fontFamily: 'monospace',
-    }).setOrigin(0.5);
-    fadeIn(left, 1200);
+    const line = (y, label, value, color = '#ffffff') => {
+      show(this.add.text(70, y, label, { fontSize: '13px', color: '#aaaaaa', fontFamily: C.FONT }), 0);
+      show(this.add.text(C.W - 70, y, value, { fontSize: '13px', color, fontFamily: C.FONT }).setOrigin(1, 0), 160);
+    };
+    line(196, 'Sanity bonus', `+${fmtScore(r.bonus.sanity)}`);
+    line(216, 'On-time bonus', r.bonus.time ? `+${fmtScore(r.bonus.time)}` : '—', r.bonus.time ? '#00ff88' : '#666666');
+    line(236, `Paperwork (${r.files.length} files)`, `+${fmtScore(r.bonus.files)}`);
+    line(256, 'Total overtime this run', fmtDuration(run.totalOvertime), '#ff8866');
+    show(uiText(this, cx, 298, `SCORE  ${fmtScore(run.score)}`, 26, ui.warn, { stroke: '#000000', strokeThickness: 4 }));
 
-    const header = this.add.text(width / 2, height * 0.51, '— WORK-LIFE BALANCE —', {
-      fontSize: '13px', fill: '#aaaaaa', fontFamily: 'monospace',
-    }).setOrigin(0.5);
-    fadeIn(header, 1500);
+    if (r.files.length) {
+      show(uiText(this, cx, 332, 'Files now on your desktop:', 10, '#777777'), 0);
+      show(uiText(this, cx, 356, r.files.slice(0, 3).join('\n'), 10, '#9fe8b0', { align: 'center' }));
+    }
 
-    const today = this.add.text(width / 2, height * 0.57,
-      `Today past 17:00:  ${formatSeconds(this._overtime)}`, {
-      fontSize: '14px', fill: '#ffcc00', fontFamily: 'monospace',
-    }).setOrigin(0.5);
-    fadeIn(today, 1700);
+    // ── Benefits ────────────────────────────────────────────────────
+    show(uiText(this, cx, 410, '— CHOOSE A BENEFIT —', 15, '#ffffff'));
+    const rng = new RNG(run.seed + run.day * 577);
+    const offers = rng.sample(PERKS.filter((p) => p.repeat || !run.perks.includes(p.id)), 3);
+    let chosen = false;
+    offers.forEach((perk, i) => {
+      const y = 474 + i * 92;
+      const card = show(this.add.rectangle(cx, y, 430, 80, theme.ui.panel, 0.95).setStrokeStyle(2, theme.ui.stroke, 0.6), 0)
+        .setInteractive({ useHandCursor: true });
+      show(uiText(this, cx, y - 20, perk.name, 17, ui.primary), 0);
+      show(uiText(this, cx, y + 12, perk.desc, 11, '#dddddd', { wordWrap: { width: 400 }, align: 'center' }), 140);
+      card.on('pointerover', () => card.setStrokeStyle(3, 0xffffff, 1));
+      card.on('pointerout', () => card.setStrokeStyle(2, theme.ui.stroke, 0.6));
+      card.on('pointerdown', () => {
+        if (chosen) return;
+        chosen = true;
+        Sfx.play('perk');
+        run.perks.push(perk.id);
+        if (perk.id === 'therapy') {
+          run.maxSanity += 30;
+          run.sanity = run.maxSanity;
+        }
+        run.day++;
+        card.setFillStyle(0xffffff, 0.25);
+        this.cameras.main.fadeOut(400, 0, 0, 0);
+        this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('EmailScene'));
+      });
+    });
 
-    const total = this.add.text(width / 2, height * 0.62,
-      `Total past 17:00:  ${formatSeconds(this._totalOvertime)}`, {
-      fontSize: '14px', fill: '#ff8866', fontFamily: 'monospace',
-    }).setOrigin(0.5);
-    fadeIn(total, 1900);
-
-    const verdict = this.add.text(width / 2, height * 0.69, rating.label, {
-      fontSize: '26px',
-      fill: rating.color,
-      fontFamily: 'monospace',
-      stroke: '#000000',
-      strokeThickness: 3,
-    }).setOrigin(0.5);
-    fadeIn(verdict, 2100);
-
-    const btn = this.add.text(width / 2, height * 0.81, 'START NEXT DAY', {
-      fontSize: '24px',
-      fill: '#00ff88',
-      fontFamily: 'monospace',
-      backgroundColor: '#003322',
-      padding: { x: 20, y: 10 },
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    fadeIn(btn, 2400);
-
-    btn.on('pointerdown', () => this.scene.start('EmailScene', { day: this._day + 1 }));
-    btn.on('pointerover', () => btn.setStyle({ fill: '#ffffff' }));
-    btn.on('pointerout',  () => btn.setStyle({ fill: '#00ff88' }));
-
-    const back = this.add.text(width / 2, height * 0.9, 'Back to start', {
-      fontSize: '14px', fill: '#555555', fontFamily: 'monospace',
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-    fadeIn(back, 2600);
-
-    back.on('pointerdown', () => this.scene.start('StartScene'));
-    back.on('pointerover', () => back.setStyle({ fill: '#aaaaaa' }));
-    back.on('pointerout',  () => back.setStyle({ fill: '#555555' }));
+    show(uiText(this, cx, 752, `Sanity ${Math.ceil(run.sanity)}/${run.maxSanity} carries over · Benefits owned: ${run.perks.length}`, 10, '#888888'));
+    show(makeButton(this, cx, 806, 'Quit to menu', () => this.scene.start('MenuScene'), {
+      size: 12, color: '#777777', bg: hex(0x15151c), padX: 10, padY: 6,
+    }));
   }
 }

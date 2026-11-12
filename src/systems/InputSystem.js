@@ -1,96 +1,97 @@
-import { CONSTANTS } from '../config/constants.js';
+// Unified input: keyboard (arrows / WASD, SPACE or double-tap a direction
+// to dash) and touch/mouse (drag anywhere = floating joystick, double-tap
+// = dash). get() returns a normalised direction plus a one-shot dash flag.
+import { C } from '../config/constants.js';
+
+const RADIUS = 56;
+const MOVE_CODES = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
 export class InputSystem {
   constructor(scene) {
     this.scene = scene;
-    this._zones = new Map();  // pointerId → zone
-    this._lastTap = { zone: null, time: 0 };
-    this._pendingDash = null;
+    this.ptr = null;
+    this.lastTap = 0;
+    this.lastKey = { code: null, time: 0 };
+    this.dashQueued = false;
 
-    scene.input.on('pointerdown', this._onDown, this);
-    scene.input.on('pointerup',   this._onUp,   this);
-    scene.input.on('pointermove', this._onMove, this);
+    const kb = scene.input.keyboard;
+    this.keys = kb.addKeys('W,A,S,D,UP,LEFT,DOWN,RIGHT,SPACE');
+    kb.on('keydown', this._onKey, this);
+    scene.input.on('pointerdown', this._down, this);
+    scene.input.on('pointermove', this._move, this);
+    scene.input.on('pointerup', this._up, this);
+    scene.input.on('pointerupoutside', this._up, this);
 
-    // Arrow keys: held = move, double-press same direction = dash
-    this._cursors = scene.input.keyboard.createCursorKeys();
-    this._keyHandlers = [];
-    for (const [code, zone] of Object.entries({ LEFT: 'left', RIGHT: 'right', UP: 'up', DOWN: 'down' })) {
-      const handler = (event) => { if (!event.repeat) this._registerTap(zone); };
-      scene.input.keyboard.on('keydown-' + code, handler);
-      this._keyHandlers.push(['keydown-' + code, handler]);
+    this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(40);
+  }
+
+  _onKey(e) {
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      this.dashQueued = true;
+    } else if (MOVE_CODES.has(e.code)) {
+      const now = performance.now();
+      if (this.lastKey.code === e.code && now - this.lastKey.time < C.DOUBLE_TAP) this.dashQueued = true;
+      this.lastKey = { code: e.code, time: now };
     }
   }
 
-  _classifyZone(x, y) {
-    const { width, height } = this.scene.scale;
-    if (x <= width * 0.25) return 'left';
-    if (x >= width * 0.75) return 'right';
-    return y < height * 0.5 ? 'up' : 'down';
+  _down(pointer, over) {
+    if (over && over.length) return; // a HUD button, not the joystick
+    const now = performance.now();
+    if (now - this.lastTap < C.DOUBLE_TAP) this.dashQueued = true;
+    this.lastTap = now;
+    this.ptr = { id: pointer.id, ax: pointer.x, ay: pointer.y, x: 0, y: 0 };
   }
 
-  _zoneToVelocity(zone) {
-    const s = CONSTANTS.PLAYER_SPEED;
-    switch (zone) {
-      case 'left':  return { vx: -s, vy: 0 };
-      case 'right': return { vx:  s, vy: 0 };
-      case 'up':    return { vx: 0, vy: -s };
-      case 'down':  return { vx: 0, vy:  s };
+  _move(pointer) {
+    const p = this.ptr;
+    if (!p || p.id !== pointer.id || !pointer.isDown) return;
+    let dx = pointer.x - p.ax, dy = pointer.y - p.ay;
+    const len = Math.hypot(dx, dy);
+    if (len > RADIUS) { // the stick base trails the finger
+      p.ax += (dx / len) * (len - RADIUS);
+      p.ay += (dy / len) * (len - RADIUS);
+      dx = (dx / len) * RADIUS;
+      dy = (dy / len) * RADIUS;
     }
-    return { vx: 0, vy: 0 };
+    if (len < 12) { p.x = 0; p.y = 0; } else { p.x = dx / len; p.y = dy / len; }
   }
 
-  _registerTap(zone) {
-    const now = this.scene.time.now;
-    if (zone === this._lastTap.zone && now - this._lastTap.time < CONSTANTS.DOUBLE_TAP_WINDOW) {
-      this._pendingDash = zone;
+  _up(pointer) {
+    if (this.ptr && this.ptr.id === pointer.id) this.ptr = null;
+  }
+
+  get() {
+    const k = this.keys;
+    let x = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
+    let y = (k.DOWN.isDown || k.S.isDown ? 1 : 0) - (k.UP.isDown || k.W.isDown ? 1 : 0);
+    if (x || y) {
+      const len = Math.hypot(x, y);
+      x /= len; y /= len;
+    } else if (this.ptr) {
+      x = this.ptr.x; y = this.ptr.y;
     }
-    this._lastTap = { zone, time: now };
-  }
 
-  _onDown(pointer) {
-    const zone = this._classifyZone(pointer.x, pointer.y);
-    this._zones.set(pointer.id, zone);
-    this._registerTap(zone);
-  }
-
-  _onMove(pointer) {
-    if (!pointer.isDown) return;
-    const zone = this._classifyZone(pointer.x, pointer.y);
-    this._zones.set(pointer.id, zone);
-  }
-
-  _onUp(pointer) {
-    this._zones.delete(pointer.id);
-  }
-
-  getInput() {
-    let vx = 0, vy = 0;
-    for (const zone of this._zones.values()) {
-      const v = this._zoneToVelocity(zone);
-      vx += v.vx;
-      vy += v.vy;
+    this.gfx.clear();
+    if (this.ptr) {
+      const stickLen = (this.ptr.x || this.ptr.y) ? RADIUS : 0;
+      this.gfx.lineStyle(2, 0xffffff, 0.22).strokeCircle(this.ptr.ax, this.ptr.ay, RADIUS);
+      this.gfx.fillStyle(0xffffff, 0.28).fillCircle(this.ptr.ax + this.ptr.x * stickLen, this.ptr.ay + this.ptr.y * stickLen, 18);
     }
-    const s = CONSTANTS.PLAYER_SPEED;
-    if (this._cursors.left.isDown)  vx -= s;
-    if (this._cursors.right.isDown) vx += s;
-    if (this._cursors.up.isDown)    vy -= s;
-    if (this._cursors.down.isDown)  vy += s;
 
-    // Clamp to single-direction magnitude
-    vx = Math.max(-s, Math.min(s, vx));
-    vy = Math.max(-s, Math.min(s, vy));
-
-    const dash = this._pendingDash;
-    this._pendingDash = null;
-    return { vx, vy, dash };
+    const dash = this.dashQueued;
+    this.dashQueued = false;
+    return { x, y, dash };
   }
 
   destroy() {
-    this.scene.input.off('pointerdown', this._onDown, this);
-    this.scene.input.off('pointerup',   this._onUp,   this);
-    this.scene.input.off('pointermove', this._onMove, this);
-    for (const [event, handler] of this._keyHandlers) {
-      this.scene.input.keyboard.off(event, handler);
-    }
+    this.scene.input.keyboard.off('keydown', this._onKey, this);
+    this.scene.input.off('pointerdown', this._down, this);
+    this.scene.input.off('pointermove', this._move, this);
+    this.scene.input.off('pointerup', this._up, this);
+    this.scene.input.off('pointerupoutside', this._up, this);
+    this.gfx.clear();
+    this.ptr = null;
   }
 }

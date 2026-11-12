@@ -1,211 +1,334 @@
 import Phaser from 'phaser';
-import { ASSETS } from '../config/assets.js';
-import { CONSTANTS } from '../config/constants.js';
+import { C } from '../config/constants.js';
+import { rnd } from '../core/rng.js';
+import { Sfx } from '../core/audio.js';
+import { dayMods, fmtClock } from '../core/run.js';
+import { currentTheme, NPC_KEYS } from '../gfx/build.js';
 import { Player } from '../entities/Player.js';
 import { InputSystem } from '../systems/InputSystem.js';
-import { ScrollSystem } from '../systems/ScrollSystem.js';
-import { ProceduralGen } from '../systems/ProceduralGen.js';
-import { EnemySpawner } from '../systems/EnemySpawner.js';
-import { PropSpawner } from '../systems/PropSpawner.js';
-import { ClockSystem } from '../systems/ClockSystem.js';
+import { generateLevel, Level, colX, rowY, yToRow } from '../systems/Level.js';
+import { Hazards } from '../systems/Hazards.js';
 import { HUD } from '../ui/HUD.js';
-
-const WORLD_HALF_H = 9_999_999;
+import { dayLabel, fileName, PICKUP_TOASTS, ZONE_FLAVOUR } from '../config/text.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
   }
 
-  init(data) {
-    this._day = data.day || 1;
-    if (this._day === 1) this.registry.set('totalOvertime', 0);
-  }
-
   create() {
-    this._gameOver = false;
-    this._elapsedMs = 0;
-    this.physics.world.timeScale = 1;
+    const run = this.run = this.registry.get('run');
+    const theme = currentTheme();
+    const { mods, mod } = dayMods(run);
+    this.mods = mods;
+    this.mod = mod;
+    this.stats = run.stats;
+    this.over = false;
+    this.paused = false;
+    this.elapsed = 0;
+    this.combo = 0;
+    this.comboT = 0;
+    this.dayFiles = [];
+    this.zoneSeen = 0;
+    this.scoreMult = run.perks.includes('bonus') ? 1.25 : 1;
+    this.magnet = run.perks.includes('magnet') ? C.MAGNET_RADIUS : 36;
+
+    this.time.paused = false;
+    this.anims.resumeAll();
+
+    this.cameras.main.setBackgroundColor(theme.void);
     this.cameras.main.fadeIn(500, 0, 0, 0);
 
-    const diff = 1 + (this._day - 1) * CONSTANTS.DIFFICULTY_RAMP;
+    const data = generateLevel(run.day, run.seed + run.day * 7919, mods);
+    this.clockStart = C.FIVE_PM - Math.round(data.par * C.CLOCK_SCALE);
 
-    this.physics.world.setBounds(0, -WORLD_HALF_H, CONSTANTS.WORLD_WIDTH, WORLD_HALF_H * 2 + 854);
-    this.cameras.main.setBounds(0, -WORLD_HALF_H, CONSTANTS.WORLD_WIDTH, WORLD_HALF_H * 2 + 854);
+    this.pickups = this.physics.add.group();
+    this.level = new Level(this, data, {
+      pickup: (p) => this._spawnPickup(p),
+      hazard: (h) => this.hazards.spawn(h),
+      exit: (s) => this.physics.add.overlap(this.player.sprite, s, () => this._win()),
+    });
 
-    // Slowly drifting parallax background (fixed to camera, texture scrolls)
-    this._bg = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, ASSETS.TILE_FLOOR.key)
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(0);
-    this._bgDrift = 0;
+    const start = data.zones[0];
+    this.player = new Player(this, colX(start.cx), rowY(start.r0 + 2), run);
+    this.maxRow = start.r0 + 2;
+    this.hazards = new Hazards(this, this.player, this.level, run, mods, NPC_KEYS);
+    this.physics.add.collider(this.player.sprite, this.level.solids);
+    this.physics.add.overlap(this.player.sprite, this.pickups, (_, s) => this._collect(s));
 
-    // Physics groups
-    this._staticGroup     = this.physics.add.staticGroup();
-    this._enemyGroup      = this.physics.add.group();
-    this._projectileGroup = this.physics.add.group();
-    this._popupGroup      = this.physics.add.group();
-    this._coffeeGroup     = this.physics.add.group();
+    this.controls = new InputSystem(this);
+    this.hud = new HUD(this, run, theme, { pause: () => this._togglePause() });
+    this.input.keyboard.on('keydown-P', () => this._togglePause());
+    this.input.keyboard.on('keydown-ESC', () => this._togglePause());
 
-    // Systems + entities
-    this._clock        = new ClockSystem();
-    this._scroll       = new ScrollSystem(diff);
-    this._procGen      = new ProceduralGen(this, this._staticGroup, this._coffeeGroup, this._day);
-    this._input        = new InputSystem(this);
-    this._player       = new Player(this, this._procGen.corridorAt(700).centerX, 700);
-    this._enemySpawner = new EnemySpawner(this, this._enemyGroup, diff, this._procGen);
-    this._propSpawner  = new PropSpawner(this, this._projectileGroup, this._popupGroup, this._procGen, this._day);
-    this._hud          = new HUD(this, this._day);
+    this.fx = this.add.particles(0, 0, 'px', {
+      speed: { min: 40, max: 170 }, lifespan: { min: 250, max: 500 }, scale: { start: 1.6, end: 0 }, emitting: false,
+    }).setDepth(9);
+    this.dark = this.add.image(0, 0, 'darkness').setOrigin(0, 0).setScrollFactor(0).setDepth(15).setAlpha(0);
 
-    // Generate initial chunks (this also places the exit door eventually)
-    this._procGen.update(this._player.sprite.y);
+    this.cameras.main.startFollow(this.player.sprite, true, 0.18, 0.18, 0, 130);
+    this.level.update(this.player.y);
 
-    // Camera
-    this.cameras.main.startFollow(this._player.sprite, true, 1, 1);
-    this.cameras.main.setDeadzone(0, 50);
+    this.hud.banner(dayLabel(run.day), mod ? `TODAY: ${mod.name}` : 'Reach the elevator. Avoid everyone.');
+    if (run.day === 1) {
+      this.time.delayedCall(3000, () => this.toast('MOVE: arrows / WASD / drag\nDASH: SPACE or double-tap', '#9fffe0'));
+    }
+  }
 
-    // Colliders
-    this.physics.add.collider(this._player.sprite, this._staticGroup);
+  // ── Small services used by player / hazards ──────────────────────────
+  toast(msg, color) { this.hud.toast(msg, color); }
 
-    // Projectile → sanity damage
-    this.physics.add.overlap(
-      this._player.sprite, this._projectileGroup,
-      (_, proj) => {
-        proj.destroy();
-        this._player.takeSanityDamage(CONSTANTS.SANITY_DAMAGE);
-        this._checkBurnout();
-      }
-    );
+  floatText(x, y, msg, color = '#ffffff', size = 14) {
+    const t = this.add.text(x, y, msg, {
+      fontSize: `${size}px`, color, fontFamily: C.FONT, stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(10);
+    this.tweens.add({ targets: t, y: y - 38, alpha: 0, duration: 900, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
+  }
 
-    // PopUp NPC → interruption: slows the player, who mutters a canned reply.
-    // One hit per NPC; it stays visible (dimmed) until it scrolls off.
-    this.physics.add.overlap(
-      this._player.sprite, this._popupGroup,
-      (_, npc) => {
-        if (npc._active && !npc._hit) {
-          npc._hit = true;
-          npc.setAlpha(0.5);
-          this._player.applySlowdown(CONSTANTS.NPC_SLOW_DURATION);
-          this._player.say(CONSTANTS.PLAYER_REPLIES[
-            Phaser.Math.Between(0, CONSTANTS.PLAYER_REPLIES.length - 1)
-          ]);
-          this._player.addAnxiety(CONSTANTS.ANXIETY_PER_CONTACT);
-          this._checkBurnout();
-        }
-      }
-    );
+  burst(x, y, color, n = 8) {
+    this.fx.setParticleTint(color);
+    this.fx.explode(n, x, y);
+  }
 
-    // Chasing enemy → one-shot anxiety hit, then the enemy stops and dissolves
-    this.physics.add.overlap(
-      this._player.sprite, this._enemyGroup,
-      (_, enemySprite) => {
-        const enemy = enemySprite._enemy;
-        if (!enemy || enemy._dissolving) return;
-        enemy.dissolve();
-        this._player.addAnxiety(CONSTANTS.ANXIETY_PER_CONTACT);
-        this._checkBurnout();
-      }
-    );
+  get mult() {
+    return Math.min(C.COMBO_MAX_MULT, 1 + Math.floor(this.combo / C.COMBO_STEP));
+  }
 
-    // Coffee pickup → temporary speed boost (plus a small anxiety jolt)
-    this.physics.add.overlap(
-      this._player.sprite, this._coffeeGroup,
-      (_, coffee) => {
-        coffee.destroy();
-        this._player.applySpeedBoost(CONSTANTS.COFFEE_BOOST_FACTOR, CONSTANTS.COFFEE_BOOST_DURATION);
-        this._player.addAnxiety(CONSTANTS.ANXIETY_PER_COFFEE);
-      }
-    );
+  addScore(base, x, y, color = '#ffffff') {
+    const pts = Math.round(base * this.mult * this.scoreMult);
+    this.run.score += pts;
+    if (x !== undefined) this.floatText(x, y - 10, `+${pts}`, color, 12);
+  }
 
-    // Exit overlap — set up after exit sprite is generated
-    this._exitOverlapSet = false;
+  bumpCombo(n = 1) {
+    const before = this.mult;
+    this.combo += n;
+    this.comboT = C.COMBO_WINDOW;
+    if (this.mult > before) this.floatText(this.player.x, this.player.y - 50, `x${this.mult}!`, '#ffe066', 20);
+  }
+
+  breakCombo() {
+    if (this.combo >= C.COMBO_STEP) this.floatText(this.player.x, this.player.y - 50, 'COMBO LOST', '#ff8866');
+    this.combo = 0;
+  }
+
+  onDodge(x, y) {
+    this.stats.dodges++;
+    this.bumpCombo(2);
+    this.addScore(C.SCORE_DODGE, x, y, '#9fffe0');
+    this.floatText(x, y - 28, rnd.pick(PICKUP_TOASTS.dodge), '#9fffe0');
+    this.burst(x, y, 0x9fffe0, 10);
+    Sfx.play('dodge');
+  }
+
+  onPlayerHit() {
+    this.stats.hits++;
+    this.cameras.main.flash(120, 140, 0, 0);
+    this.burst(this.player.x, this.player.y, 0xff5555, 12);
+  }
+
+  // ── Pickups ──────────────────────────────────────────────────────────
+  _spawnPickup(p) {
+    const s = this.pickups.create(p.x, p.y, p.type).setDepth(2);
+    s._p = p;
+    if (p.type !== 'note') {
+      this.tweens.add({ targets: s, y: p.y - 5, yoyo: true, repeat: -1, duration: 520, ease: 'Sine.easeInOut' });
+      s.on('destroy', () => this.tweens.killTweensOf(s));
+    }
+    return s;
+  }
+
+  _collect(s) {
+    if (!s.active || this.over) return;
+    const p = this.player;
+    const type = s._p.type;
+    const { x, y } = s;
+    s._p.taken = true;
+    s.destroy();
+
+    if (type === 'note') {
+      this.stats.notes++;
+      this.bumpCombo();
+      this.addScore(C.SCORE_NOTE, x, y, '#ffe066');
+      this.burst(x, y, 0xffe066, 4);
+      Sfx.play('note', this.combo);
+    } else if (type === 'coffee') {
+      this.stats.coffee++;
+      p.boost();
+      p.addStress(4);
+      this.addScore(30, x, y);
+      this.toast(rnd.pick(PICKUP_TOASTS.coffee), '#ffb070');
+      this.burst(x, y, 0xb5793c, 10);
+      Sfx.play('coffee');
+    } else if (type === 'donut') {
+      p.heal(C.DONUT_HEAL * (p.perk.snacks ? 2 : 1));
+      this.addScore(30, x, y);
+      this.toast(rnd.pick(PICKUP_TOASTS.donut), '#ff9ac8');
+      this.burst(x, y, 0xff7ab8, 10);
+      Sfx.play('donut');
+    } else if (type === 'headphones') {
+      p.shield(C.DND_MS);
+      this.addScore(50, x, y);
+      this.toast(rnd.pick(PICKUP_TOASTS.headphones), '#7fd4ff');
+      this.burst(x, y, 0x7fd4ff, 14);
+      Sfx.play('power');
+    } else if (type === 'file') {
+      const name = fileName(rnd);
+      this.stats.files++;
+      this.dayFiles.push(name);
+      this.run.files.push(name);
+      this.addScore(100, x, y, '#9fe8b0');
+      this.toast(`Saved: ${name}`, '#9fe8b0');
+      this.burst(x, y, 0xffffff, 8);
+      Sfx.play('file');
+    } else if (type === 'stapler') {
+      this.addScore(500, x, y, '#ff6a6a');
+      this.toast(rnd.pick(PICKUP_TOASTS.stapler), '#ff6a6a');
+      this.burst(x, y, 0xd42a2a, 24);
+      Sfx.play('stapler');
+    }
+  }
+
+  // ── Main loop ────────────────────────────────────────────────────────
+  get clockSeconds() {
+    return this.clockStart + (this.elapsed / 1000) * C.CLOCK_SCALE;
   }
 
   update(_time, delta) {
-    if (this._gameOver) return;
+    if (this.over || this.paused) return;
+    const dt = Math.min(delta, 50);
+    const p = this.player;
 
-    // The whole game gradually speeds up as time passes; each day starts faster
-    this._elapsedMs += delta;
-    const speedup = Math.min(
-      CONSTANTS.GAME_SPEEDUP_MAX,
-      1 + (this._day - 1) * CONSTANTS.DAY_START_SPEEDUP
-        + (this._elapsedMs / 1000) * CONSTANTS.GAME_SPEEDUP_RATE
-    );
-    this.physics.world.timeScale = 1 / speedup;
+    p.push.x = 0;
+    p.push.y = 0;
+    this.hazards.update(dt);
 
-    const { vx, vy, dash } = this._input.getInput();
+    const inp = this.controls.get();
+    if (inp.dash) p.dash();
+    p.move(inp.x, inp.y);
+    p.update(dt);
+    this.level.update(p.y);
+    this.elapsed += dt;
 
-    if (dash) {
-      const v = this._dashVelocity(dash);
-      this._player.triggerDash(v.vx, v.vy);
-    } else {
-      this._player.setVelocity(vx, vy);
+    // Distance score
+    const row = yToRow(p.y);
+    if (row > this.maxRow) {
+      this.addScore((row - this.maxRow) * C.SCORE_ROW);
+      this.maxRow = row;
     }
 
-    const cam = this.cameras.main;
-    this._bgDrift += CONSTANTS.BG_DRIFT * (delta / 1000);
-    this._bg.tilePositionX = cam.scrollX * CONSTANTS.BG_PARALLAX;
-    this._bg.tilePositionY = cam.scrollY * CONSTANTS.BG_PARALLAX - this._bgDrift;
-
-    this._player.update(delta);
-    this._clock.update(delta);
-    this._scroll.update(delta);
-    this._procGen.update(this._player.sprite.y);
-    this._enemySpawner.update(this._player, this._scroll.scrollSpeed);
-    this._propSpawner.update();
-    this._hud.updateClock(this._clock.displayTime, this._clock.isOvertime);
-
-    // Wire exit overlap as soon as the exit sprite is generated
-    if (!this._exitOverlapSet && this._procGen.exitSprite) {
-      this._exitOverlapSet = true;
-      this.physics.add.overlap(
-        this._player.sprite, this._procGen.exitSprite,
-        () => this._triggerDayEnd()
-      );
+    if (this.combo > 0) {
+      this.comboT -= dt;
+      if (this.comboT <= 0) this.combo = 0;
     }
-  }
 
-  _dashVelocity(zone) {
-    const s = CONSTANTS.PLAYER_SPEED;
-    switch (zone) {
-      case 'left':  return { vx: -s, vy: 0 };
-      case 'right': return { vx:  s, vy: 0 };
-      case 'up':    return { vx: 0, vy: -s };
-      case 'down':  return { vx: 0, vy:  s };
+    // Sticky notes drift toward the player when close
+    for (const s of this.pickups.getChildren()) {
+      if (!s.active || s._p.type !== 'note') continue;
+      const dx = p.x - s.x, dy = p.y - s.y;
+      const d = Math.hypot(dx, dy);
+      if (d < this.magnet && d > 1) {
+        s.x += (dx / d) * 0.42 * dt;
+        s.y += (dy / d) * 0.42 * dt;
+      }
     }
-    return { vx: 0, vy: 0 };
-  }
 
-  _checkBurnout() {
-    if (this._player.isDead) this._triggerBurnout();
-  }
+    this._trackZone();
 
-  _triggerBurnout() {
-    if (this._gameOver) return;
-    this._gameOver = true;
-    this._input.destroy();
-    this.time.delayedCall(400, () => {
-      this.scene.start('GameOverScene', { day: this._day });
+    const boss = this.hazards.boss;
+    this.hud.update({
+      player: p,
+      clock: fmtClock(this.clockSeconds),
+      overtime: this.clockSeconds >= C.FIVE_PM,
+      score: this.run.score,
+      combo: this.combo,
+      mult: this.mult,
+      progress: row / this.level.total,
+      bossProgress: yToRow(boss.y) / this.level.total,
+      bossGap: boss.gap,
     });
+    Sfx.setTempo(boss.gap < 230 ? 1.4 : 1);
+
+    if (p.dead) this._burnout();
   }
 
-  _triggerDayEnd() {
-    if (this._gameOver) return;
-    this._gameOver = true;
-    this._input.destroy();
-    this._player.sprite.setVelocity(0, 0);
+  _trackZone() {
+    const row = this.level.rowAt(this.player.y);
+    const zone = this.level.data.zones[row.zone];
+    const wantDark = this.mods.dark ? 0.9 : zone.type === 'server' ? 0.8 : 0;
+    this.dark.alpha += (wantDark - this.dark.alpha) * 0.05;
 
-    const overtime = this._clock.overtimeSeconds;
-    const total = (this.registry.get('totalOvertime') || 0) + overtime;
-    this.registry.set('totalOvertime', total);
+    if (row.zone <= this.zoneSeen) return;
+    this.zoneSeen = row.zone;
+    if (zone.type === 'hallway') return;
+    this.hud.banner(zone.name.toUpperCase(), ZONE_FLAVOUR[zone.type] || '');
+    const isRoom = zone.type !== 'elevator';
+    if (isRoom && rnd.chance(this.mods.emails > 1 ? 0.5 : 0.2)) {
+      this.time.delayedCall(1800, () => {
+        if (this.over) return;
+        this.hazards.storm(5000);
+        this.toast('REPLY-ALL STORM!', '#ff8866');
+        Sfx.play('email');
+      });
+    }
+  }
+
+  _togglePause() {
+    if (this.over) return;
+    this.paused = !this.paused;
+    if (this.paused) {
+      this.physics.world.pause();
+      this.tweens.pauseAll();
+      this.anims.pauseAll();
+      this.time.paused = true;
+    } else {
+      this.physics.world.resume();
+      this.tweens.resumeAll();
+      this.anims.resumeAll();
+      this.time.paused = false;
+    }
+    this.hud.setPaused(this.paused);
+  }
+
+  _finish() {
+    this.over = true;
+    this.controls.destroy();
+    this.player.sprite.setVelocity(0, 0);
+    Sfx.setTempo(1);
+  }
+
+  _burnout() {
+    if (this.over) return;
+    this._finish();
+    this.run.sanity = 0;
+    Sfx.play('lose');
+    this.player.sprite.anims.stop();
+    this.tweens.add({ targets: this.player.sprite, angle: 90, alpha: 0.4, duration: 600 });
+    this.cameras.main.fadeOut(1100, 40, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('GameOverScene'));
+  }
+
+  _win() {
+    if (this.over) return;
+    this._finish();
+    Sfx.play('ding');
+    const run = this.run;
+    const secs = Math.floor(this.clockSeconds);
+    const overtime = Math.max(0, secs - C.FIVE_PM);
+    const early = Math.max(0, C.FIVE_PM - secs);
+    const k = this.scoreMult;
+    const bonus = {
+      sanity: Math.round(this.player.sanity * 10 * k),
+      time: overtime ? 0 : Math.round((500 + early * 2) * k),
+      files: Math.round(this.dayFiles.length * 50 * k),
+    };
+    run.score += bonus.sanity + bonus.time + bonus.files;
+    run.sanity = Math.min(run.maxSanity, this.player.sanity + 35);
+    run.totalOvertime += overtime;
 
     this.cameras.main.fadeOut(900, 0, 0, 0);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      this.scene.start('DayEndScene', {
-        day: this._day,
-        overtimeSeconds: overtime,
-        totalOvertime: total,
-      });
+      this.scene.start('DayEndScene', { exitSecs: secs, overtime, bonus, files: this.dayFiles });
     });
   }
 }

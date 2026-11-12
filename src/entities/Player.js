@@ -1,179 +1,193 @@
 import Phaser from 'phaser';
-import { ASSETS } from '../config/assets.js';
-import { CONSTANTS } from '../config/constants.js';
+import { C } from '../config/constants.js';
+import { rnd } from '../core/rng.js';
+import { Sfx } from '../core/audio.js';
+import { animateWorker } from '../gfx/workers.js';
+import { HIT_TOASTS, PLAYER_REPLIES } from '../config/text.js';
 
+// The escaping employee. Owns sanity/stress and all timed states
+// (dash, slow, caffeine, do-not-disturb, slipping, invulnerability).
 export class Player {
-  constructor(scene, x, y) {
+  constructor(scene, x, y, run) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, ASSETS.PLAYER.key, 'back-idle');
-    this._facing = 'back';
-    this.sprite.setDepth(5);
-    this.sprite.setScale(CONSTANTS.CHARACTER_SCALE);
-    this.sprite.setCollideWorldBounds(false);
-    this.sprite.body.setSize(24, 28, true);
+    this.run = run;
+    this.sprite = scene.physics.add.sprite(x, y, 'player', 'back-idle').setDepth(5).setScale(C.CHARACTER_SCALE);
+    this.sprite.body.setSize(16, 14).setOffset(8, 20); // feet-only hitbox
+    this.anim = { facing: 'back' };
 
-    this.sanity = CONSTANTS.PLAYER_MAX_SANITY;
-    this.anxiety = 0;
+    const has = (id) => run.perks.includes(id);
+    this.perk = {
+      cardio: has('cardio'), espresso: has('espresso'), zen: has('zen'),
+      snacks: has('snacks'), dnd: has('dnd'),
+    };
+    this.speedMult = has('shoes') ? 1.12 : 1;
+    this.freeHit = has('friday');
 
-    this._dashing = false;
-    this._dashTimer = 0;
-    this._dashCooldown = 0;
-    this._invincible = false;
-    this._invincibleTimer = 0;
-    this._slowed = false;
-    this._slowTimer = 0;
-    this._boostFactor = 1;
-    this._boostTimer = 0;
-    this._bubble = null;
-    this._bubbleTimer = 0;
+    this.maxSanity = run.maxSanity;
+    this.sanity = Math.min(run.sanity, run.maxSanity);
+    this.stress = 0;
+
+    this.dir = { x: 0, y: -1 };  // last movement direction (dash heading)
+    this.push = { x: 0, y: 0 };  // external pull (meetings), reset every frame
+    this.dashT = 0; this.dashCd = 0; this.invT = 0; this.slowT = 0;
+    this.boostT = 0; this.shieldT = 0; this.slipT = 0;
+    this.bubble = null; this.bubbleT = 0;
+    this.ghostT = 0;
+
+    if (this.perk.dnd) this.shield(C.DND_MS + 2000);
   }
 
-  applySlowdown(duration) {
-    this._slowed = true;
-    this._slowTimer = Math.max(this._slowTimer, duration);
+  get x() { return this.sprite.x; }
+  get y() { return this.sprite.y; }
+  get dashing() { return this.dashT > 0; }
+  get shielded() { return this.shieldT > 0; }
+  get dead() { return this.sanity <= 0; }
+  get dashReady() { return this.dashCd <= 0; }
+  get dashCooldownMs() { return C.DASH_COOLDOWN * (this.perk.cardio ? 0.65 : 1); }
+
+  move(ix, iy) {
+    if (this.dashT > 0 || this.slipT > 0) return;
+    const sp = C.PLAYER_SPEED * this.speedMult
+      * (this.slowT > 0 ? C.SLOW_FACTOR : 1)
+      * (this.boostT > 0 ? C.COFFEE_BOOST : 1);
+    this.sprite.setVelocity(ix * sp + this.push.x, iy * sp + this.push.y);
+    if (ix || iy) {
+      const len = Math.hypot(ix, iy);
+      this.dir = { x: ix / len, y: iy / len };
+    }
   }
 
-  // Show a short speech bubble above the player (replaces any current one)
-  say(message) {
-    if (this._bubble) this._bubble.destroy();
-    this._bubble = this.scene.add.text(this.sprite.x, this.sprite.y - 22, message, {
-      fontSize: CONSTANTS.BUBBLE_FONT_SIZE,
-      fill: '#ffffff',
-      backgroundColor: '#1c4d33',
-      padding: CONSTANTS.BUBBLE_PADDING,
-    }).setDepth(7).setOrigin(0.5, 1).setAlpha(CONSTANTS.BUBBLE_ALPHA);
-    this._bubbleTimer = CONSTANTS.PLAYER_BUBBLE_DURATION;
+  dash() {
+    if (this.dashCd > 0 || this.slipT > 0) return false;
+    this.dashT = C.DASH_MS;
+    this.dashCd = this.dashCooldownMs;
+    const sp = C.PLAYER_SPEED * C.DASH_MULT * this.speedMult;
+    this.sprite.setVelocity(this.dir.x * sp, this.dir.y * sp);
+    if (!this.perk.cardio) this.addStress(C.STRESS_DASH);
+    Sfx.play('dash');
+    return true;
   }
 
-  _speedFactor() {
-    return (this._slowed ? CONSTANTS.SLOWDOWN_FACTOR : 1) * this._boostFactor;
+  addStress(n) {
+    this.stress = Math.min(100, this.stress + n);
+    if (this.stress >= 100) this._panic();
   }
 
-  setVelocity(vx, vy) {
-    if (this._dashing) return;
-    const f = this._speedFactor();
-    this.sprite.setVelocity(vx * f, vy * f);
-  }
-
-  applySpeedBoost(factor, duration) {
-    this._boostFactor = factor;
-    this._boostTimer = duration;
-  }
-
-  triggerDash(vx, vy) {
-    if (this._dashCooldown > 0) return;
-    if (vx === 0 && vy === 0) return;
-    this._dashing = true;
-    this._dashTimer = CONSTANTS.DASH_DURATION;
-    this._dashCooldown = CONSTANTS.DASH_COOLDOWN;
-    const f = this._speedFactor();
-    this.sprite.setVelocity(
-      vx * CONSTANTS.DASH_MULTIPLIER * f,
-      vy * CONSTANTS.DASH_MULTIPLIER * f
-    );
-    this.sprite.setAlpha(0.6);
-    this.addAnxiety(CONSTANTS.ANXIETY_PER_DASH);
-  }
-
-  addAnxiety(amount) {
-    this.anxiety = Math.min(100, this.anxiety + amount);
-    this.scene.events.emit('anxietyChanged', this.anxiety);
-    if (this.anxiety >= 100) this._triggerOverflow();
-  }
-
-  _triggerOverflow() {
-    this.anxiety = 0;
-    this.takeSanityDamage(CONSTANTS.ANXIETY_OVERFLOW_SANITY_HIT);
-    this._slowed = true;
-    this._slowTimer = CONSTANTS.SLOWDOWN_DURATION;
+  _panic() {
+    this.stress = 0;
+    this.slowT = Math.max(this.slowT, 2000);
+    this.invT = 0;
+    this._damage(C.STRESS_OVERFLOW_HIT);
     this.scene.cameras.main.shake(300, 0.015);
-    this.scene.events.emit('anxietyOverflow');
-    this.scene.events.emit('anxietyChanged', 0);
+    this.scene.toast(rnd.pick(HIT_TOASTS.panic), '#ff5555');
+    Sfx.play('panic');
   }
 
-  takeSanityDamage(amount) {
-    if (this._invincible) return;
+  // A damaging hit. Returns true if it actually landed.
+  hurt(amount, stress = 0) {
+    if (this.invT > 0 || this.dead) return false;
+    if (this.freeHit) {
+      this.freeHit = false;
+      this.invT = C.HIT_INVULN_MS;
+      this.scene.toast('Remote Friday: that one missed you', '#7fd4ff');
+      return false;
+    }
+    this._damage(amount);
+    if (stress && !this.dead) this.addStress(stress);
+    return true;
+  }
+
+  _damage(amount) {
     this.sanity = Math.max(0, this.sanity - amount);
-    this._invincible = true;
-    this._invincibleTimer = 800;
-    this.scene.events.emit('sanityChanged', this.sanity);
+    this.invT = C.HIT_INVULN_MS;
     this.scene.cameras.main.shake(150, 0.01);
+    this.scene.onPlayerHit();
+    Sfx.play('hit');
   }
 
-  update(delta) {
+  // A coworker got you talking: slowed, stressed, and you mutter a reply.
+  interrupt(stress, slowMs) {
+    this.slow(slowMs);
+    this.say(rnd.pick(PLAYER_REPLIES));
+    this.scene.stats.interrupts++;
+    this.scene.breakCombo();
+    Sfx.play('talk');
+    this.addStress(stress);
+  }
+
+  heal(n) { this.sanity = Math.min(this.maxSanity, this.sanity + n); }
+  slow(ms) { this.slowT = Math.max(this.slowT, ms); }
+  boost() { this.boostT = C.COFFEE_MS * (this.perk.espresso ? 2 : 1); }
+  shield(ms) { this.shieldT = Math.max(this.shieldT, ms * (this.perk.dnd ? 1.5 : 1)); }
+
+  slip(ms) {
+    if (this.slipT > 0 || this.dashT > 0) return false;
+    this.slipT = ms;
     const v = this.sprite.body.velocity;
-    if (Math.abs(v.x) > 5 || Math.abs(v.y) > 5) {
-      // Face the dominant movement axis: up = back view, down = front, else side
-      if (Math.abs(v.y) >= Math.abs(v.x)) {
-        this._facing = v.y < 0 ? 'back' : 'front';
-        this.sprite.setFlipX(false);
+    const len = Math.hypot(v.x, v.y);
+    const d = len > 5 ? { x: v.x / len, y: v.y / len } : this.dir;
+    this.sprite.setVelocity(d.x * 270, d.y * 270);
+    return true;
+  }
+
+  say(message) {
+    if (this.bubble) this.bubble.destroy();
+    this.bubble = this.scene.add.text(this.x, this.y - 24, message, {
+      fontSize: C.BUBBLE_FONT_SIZE,
+      color: '#ffffff',
+      backgroundColor: '#1c4d33',
+      padding: C.BUBBLE_PADDING,
+      fontFamily: C.FONT,
+    }).setDepth(9).setOrigin(0.5, 1).setAlpha(C.BUBBLE_ALPHA);
+    this.bubbleT = C.PLAYER_BUBBLE_MS;
+  }
+
+  update(dt) {
+    const s = this.sprite;
+    const v = s.body.velocity;
+    animateWorker(s, 'player', v.x, v.y, this.anim);
+    if (this.slipT > 0) s.rotation += dt * 0.02; else s.rotation = 0;
+
+    const tick = (k) => { if (this[k] > 0) this[k] = Math.max(0, this[k] - dt); };
+    ['dashT', 'dashCd', 'invT', 'slowT', 'boostT', 'shieldT', 'slipT'].forEach(tick);
+    if (this.stress > 0) this.stress = Math.max(0, this.stress - C.STRESS_DECAY * (this.perk.zen ? 2 : 1) * dt / 1000);
+
+    // Dash afterimages
+    if (this.dashT > 0) {
+      this.ghostT -= dt;
+      if (this.ghostT <= 0) {
+        this.ghostT = 45;
+        const g = this.scene.add.image(s.x, s.y, 'player', s.frame.name)
+          .setScale(s.scaleX).setFlipX(s.flipX).setDepth(4).setAlpha(0.5).setTint(0x9fffe0);
+        this.scene.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+      }
+    }
+
+    // One visual state at a time, most important first
+    const now = this.scene.time.now;
+    let alpha = 1;
+    if (this.invT > 0) alpha = Math.sin(now * 0.04) > 0 ? 1 : 0.3;
+    else if (this.dashT > 0) alpha = 0.65;
+    s.setAlpha(alpha);
+    if (this.shieldT > 0) s.setTint(this.shieldT < 1200 && Math.sin(now * 0.03) > 0 ? 0xffffff : 0x7fd4ff);
+    else if (this.boostT > 0) {
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+        Phaser.Display.Color.ValueToColor(0xff7a00), Phaser.Display.Color.ValueToColor(0xffd9a0),
+        100, Math.round(((Math.sin(now * 0.015) + 1) / 2) * 100)
+      );
+      s.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+    } else if (this.slowT > 0) s.setTint(0x8f9fc0);
+    else s.clearTint();
+
+    if (this.bubble) {
+      this.bubbleT -= dt;
+      if (this.bubbleT <= 0) {
+        this.bubble.destroy();
+        this.bubble = null;
       } else {
-        this._facing = 'side';
-        this.sprite.setFlipX(v.x < 0);
-      }
-      this.sprite.anims.play(`player-walk-${this._facing}`, true);
-    } else if (this.sprite.anims.isPlaying) {
-      this.sprite.anims.stop();
-      this.sprite.setFrame(`${this._facing}-idle`);
-    }
-
-    if (this._dashing) {
-      this._dashTimer -= delta;
-      if (this._dashTimer <= 0) {
-        this._dashing = false;
-        this.sprite.setAlpha(1);
-      }
-    }
-    if (this._dashCooldown > 0) this._dashCooldown -= delta;
-
-    if (this._invincible) {
-      this._invincibleTimer -= delta;
-      if (this._invincibleTimer <= 0) {
-        this._invincible = false;
-        if (!this._slowed) this.sprite.setAlpha(1);
-      } else {
-        this.sprite.setAlpha(Math.sin(this._invincibleTimer * 0.03) > 0 ? 1 : 0.3);
-      }
-    }
-
-    if (this._slowed) {
-      this._slowTimer -= delta;
-      if (this._slowTimer <= 0) {
-        this._slowed = false;
-        if (!this._invincible) this.sprite.setAlpha(1);
-      }
-    }
-
-    if (this._boostTimer > 0) {
-      this._boostTimer -= delta;
-      if (this._boostTimer <= 0) {
-        this._boostFactor = 1;
-        this.sprite.clearTint();
-      } else {
-        // Caffeinated: pulse between deep and pale orange
-        const pulse = (Math.sin(this.scene.time.now * 0.015) + 1) / 2;
-        const c = Phaser.Display.Color.Interpolate.ColorWithColor(
-          Phaser.Display.Color.ValueToColor(0xff7a00),
-          Phaser.Display.Color.ValueToColor(0xffd9a0),
-          100, Math.round(pulse * 100)
-        );
-        this.sprite.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
-      }
-    }
-
-    if (this._bubble) {
-      this._bubbleTimer -= delta;
-      if (this._bubbleTimer <= 0) {
-        this._bubble.destroy();
-        this._bubble = null;
-      } else {
-        this._bubble.setPosition(this.sprite.x, this.sprite.y - 22);
-        if (this._bubbleTimer < 300) {
-          this._bubble.setAlpha(CONSTANTS.BUBBLE_ALPHA * this._bubbleTimer / 300);
-        }
+        this.bubble.setPosition(s.x, s.y - 24);
+        if (this.bubbleT < 300) this.bubble.setAlpha(C.BUBBLE_ALPHA * this.bubbleT / 300);
       }
     }
   }
-
-  get isDead() { return this.sanity <= 0; }
 }
