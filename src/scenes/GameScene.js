@@ -29,6 +29,7 @@ export default class GameScene extends Phaser.Scene {
     this.combo = 0;
     this.comboT = 0;
     this.dayFiles = [];
+    this.bubbles = [];
     this.zoneSeen = 0;
     this.scoreMult = run.perks.includes('bonus') ? 1.25 : 1;
     this.magnet = run.perks.includes('magnet') ? C.MAGNET_RADIUS : 36;
@@ -71,7 +72,10 @@ export default class GameScene extends Phaser.Scene {
 
     this.hud.banner(dayLabel(run.day), mod ? `TODAY: ${mod.name}` : 'Reach the elevator. Avoid everyone.');
     if (run.day === 1) {
-      this.time.delayedCall(3000, () => this.toast('MOVE: arrows / WASD / drag\nDASH: SPACE or double-tap', '#9fffe0'));
+      const touch = this.controls.isTouch;
+      this.time.delayedCall(2800, () => this.toast(touch
+        ? 'HOLD THE ARROWS BELOW TO MOVE\nDOUBLE-TAP TO SPRINT'
+        : 'MOVE: arrows / WASD\nSPRINT: SPACE or double-tap a direction', '#9fffe0'));
     }
   }
 
@@ -204,7 +208,10 @@ export default class GameScene extends Phaser.Scene {
     this.hazards.update(dt);
 
     const inp = this.controls.get();
-    if (inp.dash) p.dash();
+    if (inp.dash) {
+      if (inp.x || inp.y) p.dir = { x: inp.x, y: inp.y }; // sprint where the thumb points
+      p.dash();
+    }
     p.move(inp.x, inp.y);
     p.update(dt);
     this.level.update(p.y);
@@ -234,6 +241,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this._trackZone();
+    this._fadeBubbles(dt);
 
     const boss = this.hazards.boss;
     this.hud.update({
@@ -250,6 +258,21 @@ export default class GameScene extends Phaser.Scene {
     Sfx.setTempo(boss.gap < 230 ? 1.4 : 1);
 
     if (p.dead) this._burnout();
+  }
+
+  // Speech bubbles are big; never let one hide the player. Any bubble
+  // overlapping the player drops to near-transparent within a few frames.
+  _fadeBubbles(dt) {
+    const pb = this.player.sprite.getBounds();
+    Phaser.Geom.Rectangle.Inflate(pb, 16, 16);
+    this.bubbles = this.bubbles.filter((b) => b.active);
+    for (const b of this.bubbles) {
+      if (b._a === undefined) b._a = C.BUBBLE_ALPHA;
+      const over = Phaser.Geom.Intersects.RectangleToRectangle(pb, b.getBounds());
+      const target = over ? C.BUBBLE_HIDDEN_ALPHA : C.BUBBLE_ALPHA;
+      b._a += (target - b._a) * Math.min(1, dt * (over ? 0.035 : 0.008));
+      b.alpha = b._fading ? Math.min(b.alpha, b._a) : b._a;
+    }
   }
 
   _trackZone() {

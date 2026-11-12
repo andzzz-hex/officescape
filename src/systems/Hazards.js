@@ -11,7 +11,7 @@ import { BUBBLES, HIT_TOASTS, emailSubject } from '../config/text.js';
 import { yToRow } from './Level.js';
 
 function makeBubble(scene, x, y, text, bg = '#333333') {
-  return scene.add.text(x, y, text, {
+  const t = scene.add.text(x, y, text, {
     fontSize: C.BUBBLE_FONT_SIZE,
     color: '#ffffff',
     backgroundColor: bg,
@@ -19,6 +19,8 @@ function makeBubble(scene, x, y, text, bg = '#333333') {
     wordWrap: { width: C.BUBBLE_WRAP_WIDTH },
     fontFamily: C.FONT,
   }).setDepth(8).setOrigin(0.5, 1).setAlpha(C.BUBBLE_ALPHA);
+  scene.bubbles.push(t); // GameScene fades these when they cover the player
+  return t;
 }
 
 // ── Base entity ────────────────────────────────────────────────────────
@@ -47,6 +49,7 @@ class Ent {
     this.h.dead = true;
     this.gone = true;
     if (this.sprite && this.sprite.body) this.sprite.body.enable = false;
+    for (const p of this.parts) p._fading = true;
     this.scene.tweens.add({
       targets: this.parts.filter((p) => p.active),
       alpha: 0,

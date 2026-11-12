@@ -21,14 +21,14 @@ export const yToRow = (y) => Math.round(-y / T);
 
 export const ZONES = {
   start:    { name: 'Your Desk',       floor: 'office',  len: [7, 7],   half: 4 },
-  hallway:  { name: 'Hallway',         floor: 'office',  len: [7, 12],  half: 3, wander: true },
-  cubicles: { name: 'Cubicle Farm',    floor: 'office',  len: [19, 26], half: 6 },
-  openplan: { name: 'Open-Plan Zone',  floor: 'office',  len: [17, 24], half: 6 },
-  meeting:  { name: 'Meeting Row',     floor: 'office',  len: [15, 21], half: 4 },
-  kitchen:  { name: 'Break Room',      floor: 'kitchen', len: [12, 16], half: 5 },
-  server:   { name: 'Server Room',     floor: 'server',  len: [15, 21], half: 5 },
-  copy:     { name: 'Copy Room',       floor: 'office',  len: [13, 17], half: 4 },
-  exec:     { name: 'Executive Wing',  floor: 'exec',    len: [15, 19], half: 5 },
+  hallway:  { name: 'Hallway',         floor: 'office',  len: [8, 13],  half: 3, wander: true },
+  cubicles: { name: 'Cubicle Farm',    floor: 'office',  len: [24, 32], half: 6 },
+  openplan: { name: 'Open-Plan Zone',  floor: 'office',  len: [22, 30], half: 6 },
+  meeting:  { name: 'Meeting Row',     floor: 'office',  len: [19, 26], half: 4 },
+  kitchen:  { name: 'Break Room',      floor: 'kitchen', len: [15, 20], half: 5 },
+  server:   { name: 'Server Room',     floor: 'server',  len: [19, 26], half: 5 },
+  copy:     { name: 'Copy Room',       floor: 'office',  len: [16, 21], half: 4 },
+  exec:     { name: 'Executive Wing',  floor: 'exec',    len: [19, 24], half: 5 },
   elevator: { name: 'Elevator Lobby',  floor: 'exec',    len: [7, 7],   half: 3 },
 };
 
@@ -100,7 +100,7 @@ export function generateLevel(day, seed, mods) {
     hallway(z) {
       for (let r = z.r0 + 1; r < z.r1; r++) {
         const row = L.rows[r];
-        if (rng.chance(0.2)) place(rng.pick(['plant', 'cooler', 'cabinet', 'plant']), rng.chance(0.5) ? row.l : row.r, r);
+        if (rng.chance(0.12)) place(rng.pick(['plant', 'cooler', 'cabinet', 'plant']), rng.chance(0.5) ? row.l : row.r, r);
       }
       const mid = z.r0 + (z.len >> 1);
       if (rng.chance(0.3 * mods.puddles)) hazard('puddle', colX(L.rows[mid].l + rng.int(1, 5)), rowY(mid));
@@ -116,12 +116,12 @@ export function generateLevel(day, seed, mods) {
         if (slots.length % 2 === 0 || rng.chance(0.25)) c += rng.int(1, 2);
       }
       const popupChance = Math.min(0.75, (0.3 + day * 0.04) * mods.popups);
-      for (let r = z.r0 + 2; r + 1 < z.r1; r += 3) {
+      for (let r = z.r0 + 2; r + 1 < z.r1; r += 4) {
         for (const s of slots) {
-          if (rng.chance(0.8)) {
+          if (rng.chance(0.68)) {
             const ob = place('cubicle', s, r);
             if (ob && rng.chance(popupChance)) ob.haz = hazard('popup', ob.x, rowY(r) + 30);
-          } else if (rng.chance(0.4)) {
+          } else if (rng.chance(0.2)) {
             place(rng.pick(['plant', 'cabinet', 'cooler']), s, r);
           }
         }
@@ -129,20 +129,20 @@ export function generateLevel(day, seed, mods) {
     },
 
     openplan(z) {
-      for (let r = z.r0 + 2; r < z.r1 - 1; r += rng.int(2, 3)) {
+      for (let r = z.r0 + 2; r < z.r1 - 1; r += rng.int(3, 4)) {
         let c = z.l + rng.int(0, 2);
         while (c + 1 <= z.r) {
-          if (rng.chance(0.72)) place('desk', c, r);
+          if (rng.chance(0.58)) place('desk', c, r);
           c += 2;
           if (rng.chance(0.3)) c += 1;
         }
         if (rng.chance(0.2 + day * 0.04)) hazard('roller', colX(z.cx), rowY(r - 1));
       }
-      for (let i = 0; i < 3; i++) place(rng.pick(['beanbag', 'plant']), rng.int(z.l, z.r), rng.int(z.r0 + 1, z.r1 - 1));
+      for (let i = 0; i < 2; i++) place(rng.pick(['beanbag', 'plant']), rng.int(z.l, z.r), rng.int(z.r0 + 1, z.r1 - 1));
     },
 
     meeting(z) {
-      for (let r = z.r0 + 2; r + 2 < z.r1; r += 5) {
+      for (let r = z.r0 + 2; r + 2 < z.r1; r += 6) {
         const left = rng.chance(0.5);
         const ob = place('table', left ? z.l : z.r - 2, r);
         if (ob) ob.haz = hazard('vortex', ob.x, ob.y);
@@ -166,23 +166,23 @@ export function generateLevel(day, seed, mods) {
       for (let c = z.l + 1; c < z.r; c += 3) {
         for (let r = z.r0 + 2; r + 1 < z.r1; r += 2) {
           if ((r - z.r0) % 8 >= 6) continue; // cross-aisle
-          if (rng.chance(0.85)) place('rack', c, r);
+          if (rng.chance(0.68)) place('rack', c, r);
         }
       }
     },
 
     copy(z) {
-      for (let r = z.r0 + 2; r < z.r1 - 1; r += rng.int(3, 4)) {
+      for (let r = z.r0 + 2; r < z.r1 - 1; r += rng.int(4, 5)) {
         const left = rng.chance(0.5);
         const ob = place('copier', left ? z.l : z.r - 1, r);
         if (ob) ob.haz = hazard('copier', ob.x, ob.y, { dir: left ? 1 : -1 });
         if (rng.chance(0.6)) place('cabinet', left ? z.r : z.l, r + 1);
-        if (rng.chance(0.35)) place('cabinet', z.cx + rng.int(-1, 1), r + 1);
+        if (rng.chance(0.2)) place('cabinet', z.cx + rng.int(-1, 1), r + 1);
       }
     },
 
     exec(z) {
-      for (let r = z.r0 + 3; r < z.r1 - 2; r += 5) {
+      for (let r = z.r0 + 3; r < z.r1 - 2; r += 6) {
         const ob = place('bigdesk', rng.int(z.l + 1, z.r - 3), r);
         if (ob && rng.chance(Math.min(0.9, 0.55 * mods.managers))) ob.haz = hazard('manager', ob.x, rowY(r + 1));
         place('plant', rng.chance(0.5) ? z.l : z.r, r + rng.int(0, 2));

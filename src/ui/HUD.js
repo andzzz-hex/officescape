@@ -30,10 +30,10 @@ export class HUD {
     text(14, 36, 'STRESS', 9, '#ffcc00');
     rect(14, 48, BAR_W, 10, 0x222222);
     this.stressFg = rect(14, 48, BAR_W, 10, 0xfff3a0, 1, D + 1);
-    text(14, 66, 'DASH', 9, '#9fffe0');
-    rect(46, 68, 60, 6, 0x222222);
-    this.dashFg = rect(46, 68, 60, 6, 0x9fffe0, 1, D + 1);
-    this.status = text(114, 65, '', 9, '#ffffff');
+    text(14, 66, 'SPRINT', 9, '#9fffe0');
+    rect(54, 68, 60, 6, 0x222222);
+    this.dashFg = rect(54, 68, 60, 6, 0x9fffe0, 1, D + 1);
+    this.status = text(122, 65, '', 9, '#ffffff');
 
     // Clock / day / score / combo
     this.clock = text(C.W - 14, 4, '16:59:00', 22, '#ffffff', 1);
@@ -49,7 +49,7 @@ export class HUD {
 
     // Boss proximity warning
     this.danger = rect(0, C.H - 110, C.W, 110, 0xff0000, 0, D - 1);
-    this.bossTxt = fixed(scene.add.text(C.W / 2, C.H - 26, '', {
+    this.bossTxt = fixed(scene.add.text(C.W / 2, C.H - 236, '', {
       fontSize: '13px', color: '#ff6666', fontFamily: C.FONT, stroke: '#000000', strokeThickness: 3,
     }).setOrigin(0.5));
 

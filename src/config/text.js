@@ -200,7 +200,7 @@ export function performanceReview(r, name, s) {
 }
 
 export const MENU_TIPS = [
-  'TIP: Dashing through a coworker counts as a polite goodbye.',
+  'TIP: Sprinting through a coworker counts as a polite goodbye.',
   'TIP: Headphones make you invisible to small talk.',
   'TIP: Sticky notes chain into combos. Hoard them.',
   'TIP: Meetings have gravity. Stay out of orbit.',

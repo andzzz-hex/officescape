@@ -95,8 +95,8 @@ export default class MenuScene extends Phaser.Scene {
         set((get() + dir + options.length) % options.length);
         this._changed();
       };
-      makeButton(this, 196, y, '◀', step(-1), { ...btnStyle, size: 16, padX: 10, padY: 5 });
-      makeButton(this, 440, y, '▶', step(1), { ...btnStyle, size: 16, padX: 10, padY: 5 });
+      makeButton(this, 196, y, '◀', step(-1), { ...btnStyle, size: 18, padX: 16, padY: 7 });
+      makeButton(this, 440, y, '▶', step(1), { ...btnStyle, size: 18, padX: 16, padY: 7 });
     });
     uiText(this, cx, 338 + rows.length * 42 - 6, `"${theme.tagline}"`, 11, ui.warn);
 
@@ -119,8 +119,9 @@ export default class MenuScene extends Phaser.Scene {
     const best = d.best.score
       ? `BEST: ${fmtScore(d.best.score)} pts · reached day ${d.best.day} · ${d.runs} shifts worked`
       : 'No shifts on record. HR is watching.';
-    uiText(this, cx, 794, best, 11, '#ffffff');
-    uiText(this, cx, 822, rnd.pick(MENU_TIPS), 10, ui.dim, { wordWrap: { width: 440 }, align: 'center' });
+    uiText(this, cx, 786, best, 11, '#ffffff');
+    uiText(this, cx, 806, 'MOVE: on-screen arrows / WASD   SPRINT: double-tap / SPACE', 10, ui.warn);
+    uiText(this, cx, 830, rnd.pick(MENU_TIPS), 10, ui.dim, { wordWrap: { width: 440 }, align: 'center' });
   }
 
   // Coworkers wandering across the backdrop

@@ -40,6 +40,7 @@ const game = new Phaser.Game({
   parent: 'game',
   backgroundColor: '#1a1a2e',
   pixelArt: true,
+  input: { activePointers: 2 },
   physics: {
     default: 'arcade',
     arcade: { gravity: { y: 0 }, debug: false },

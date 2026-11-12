@@ -68,6 +68,7 @@ export const C = {
   // Speech bubbles (enemies, NPCs, player replies)
   BUBBLE_FONT_SIZE: '27px',
   BUBBLE_ALPHA: 0.7,
+  BUBBLE_HIDDEN_ALPHA: 0.08, // while a bubble covers the player
   BUBBLE_PADDING: { x: 9, y: 6 },
   BUBBLE_WRAP_WIDTH: 300,
   PLAYER_BUBBLE_MS: 1400,
