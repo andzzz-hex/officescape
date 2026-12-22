@@ -42,6 +42,13 @@ export class UI {
   show(html, cls = '') { this.screen.className = cls; this.screen.innerHTML = html; this.screen.hidden = !html; this.enter = null; return (s) => this.screen.querySelector(s); }
   playing(on) { this.hudEl.hidden = !on; this.active = on; if (!on) { this.clearBubbles(); this.h.cam.hidden = true; for (const e of [this.bannerEl, this.toastEl, this.popEl]) e.className = ''; } }
 
+  // Controls line, matching whatever the player is holding
+  keys() {
+    if (this.pad) { const [j, s, d] = this.pad === 'ps' ? ['✕', '○', '□'] : ['A', 'B', 'X']; return `<kbd>Stick</kbd> lanes <kbd>${j}</kbd> jump <kbd>${s}</kbd> slide <kbd>${d}</kbd> sprint`; }
+    return TOUCH ? 'Swipe to switch lane, jump and slide. Double-tap to sprint.' : '<kbd>←</kbd><kbd>→</kbd> lanes <kbd>↑</kbd> jump <kbd>↓</kbd> slide <kbd>Space</kbd> sprint';
+  }
+  setPad(kind) { this.pad = kind; this.screen.querySelectorAll('.keys').forEach((e) => { e.innerHTML = this.keys(); }); }
+
   // ── Menu ─────────────────────────────────────────────────────────────
   menu() {
     this.playing(false); this.game.attract(); this._menu();
@@ -59,7 +66,7 @@ export class UI {
         <button class="gel big" data-a="go">Clock in</button>
         <div class="btns opts"><button class="tog" data-t="sound" aria-pressed="${d.sound}">Sound</button><button class="tog" data-t="music" aria-pressed="${d.music}">Music</button><button class="tog" data-a="gfx">${d.gfx ? '128-bit' : '32-bit'}</button></div>
         <p class="fine">${d.best.score ? `Best ${fmtScore(d.best.score)} · reached day ${d.best.day}` : 'No shifts on record. HR is watching.'}${d.overtime ? `<br>Unpaid overtime to date: <b>${fmtDuration(d.overtime)}</b>` : ''}</p>
-        <p class="fine keys">${TOUCH ? 'Swipe to switch lane, jump and slide. Double-tap to sprint.' : '<kbd>←</kbd><kbd>→</kbd> lanes <kbd>↑</kbd> jump <kbd>↓</kbd> slide <kbd>Space</kbd> sprint'}</p>`, 'setup')}`, 'menu');
+        <p class="fine keys">${this.keys()}</p>`, 'setup')}`, 'menu');
     const changed = (world) => { Save.write(); if (world) { const g = this.game, s = g.s, t = g.time; g.attract(); g.s = s; g.time = t; } this._menu(); };
     this.screen.querySelectorAll('.arr').forEach((b) => { b.onclick = () => { const [, o, t, k] = rows[b.dataset.i]; t[k] = (t[k] + +b.dataset.d + o.length) % o.length; changed(true); this.screen.querySelector(`.arr[data-i="${b.dataset.i}"][data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); }; });
     this.screen.querySelectorAll('.tog[data-t]').forEach((b) => { b.onclick = () => { d[b.dataset.t] = !d[b.dataset.t]; Sfx.sync(); changed(); }; });
@@ -130,7 +137,7 @@ export class UI {
     const g = this.game; if (g.state !== 'run') return;
     if (g.paused) { g.paused = false; Sfx.muffled = false; this.show(''); return; }
     g.paused = true; Sfx.muffled = true;
-    const $ = this.show(win('On a break', '<p class="lead">The boss is also on a break. Somehow.</p><button class="gel big">Resume</button><div class="btns opts"><button class="tog" data-t="sound">Sound</button><button class="tog" data-t="music">Music</button></div><button class="link">Quit to menu</button>', 'small'), 'center veil');
+    const $ = this.show(win('On a break', '<p class="lead">The boss is also on a break. Somehow.</p><button class="gel big">Resume</button><div class="btns opts"><button class="tog" data-t="sound">Sound</button><button class="tog" data-t="music">Music</button></div><button class="link">Quit to menu</button><p class="fine keys">' + this.keys() + '</p>', 'small'), 'center veil');
     $('.big').onclick = () => this.pause(); this.enter = () => this.pause();
     $('.link').onclick = () => { g.paused = false; g.bank(); Save.record(g.run); this.menu(); };
     this.screen.querySelectorAll('.tog').forEach((b) => { const k = b.dataset.t, set = () => b.setAttribute('aria-pressed', Save.data[k]); set(); b.onclick = () => { Save.data[k] = !Save.data[k]; Save.write(); Sfx.sync(); set(); }; });

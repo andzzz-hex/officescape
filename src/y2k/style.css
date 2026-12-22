@@ -6,6 +6,7 @@ html, body { position: fixed; inset: 0; overflow: hidden; background: #dfeef2; c
 #view canvas { image-rendering: pixelated; }
 #ui, #labels, #hud { position: absolute; inset: 0; pointer-events: none; }
 #ui button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.pad button:focus { outline: 3px solid var(--pop); outline-offset: 2px; } .pad .row:focus-within { outline: 3px solid var(--pop); } .pad .row button:focus { outline: 0; }
 button:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
 svg { vertical-align: middle; }
 

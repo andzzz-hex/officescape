@@ -1,5 +1,6 @@
 // The run itself: player physics, hazards, pickups, the boss and the camera.
 import * as THREE from 'three';
+import { Pad } from './pad.js';
 import { K, FLAVOURS, ZONE_TEXT, HIT, TOAST, ASKS, DEMANDS, EVENTS, HYPNO, dateLabel, isBugged, css } from './config.js';
 import { rnd, RNG, clamp } from '../core/rng.js';
 import { dayMods } from '../core/run.js';
@@ -124,7 +125,7 @@ export class Game {
   _dash() {
     if (this.dashCd > 0 || this.slipT > 0) return;
     this.dashT = K.DASH_S; this.dashCd = K.DASH_CD * (this.has('cardio') ? 0.65 : 1);
-    Sfx.play('dash'); if (!this.has('cardio')) this.addStress(K.STRESS_DASH);
+    Pad.rumble(0, 0.35, 90); Sfx.play('dash'); if (!this.has('cardio')) this.addStress(K.STRESS_DASH);
   }
 
   // ── Condition ────────────────────────────────────────────────────────
@@ -156,14 +157,14 @@ export class Game {
   }
   _damage(n) {
     this.sanity = Math.max(0, this.sanity - n); this.invT = K.INV_S; this.hurt = 1; this.shake = 0.5; this.run.stats.hits++;
-    Sfx.play('hit'); this.burst(this.x, 1.2, -this.s - 0.4, 0xffd23c, 14, 6);
+    Pad.rumble(0.9, 0.6, 220); Sfx.play('hit'); this.burst(this.x, 1.2, -this.s - 0.4, 0xffd23c, 14, 6);
     if (this.sanity <= 0) this._burnout();
   }
   chat(e, stress, slow, pool) { // a coworker got you talking
     if (this.invT > 0 || this.state !== 'run') return;
     if (this.freeHit) return this.hit(0);
     this.ui.bubble(e.id, rnd.pick(pool)); this.slowT = Math.max(this.slowT, slow); this.invT = 0.9; this.lose('chat'); this.run.stats.interrupts++; this.breakCombo();
-    this.ui.toast(`You: "${rnd.pick(PLAYER_REPLIES)}"`); this.shake = 0.2; Sfx.play('talk'); this.addStress(stress);
+    this.ui.toast(`You: "${rnd.pick(PLAYER_REPLIES)}"`); this.shake = 0.2; Pad.rumble(0.25, 0.5, 260); Sfx.play('talk'); this.addStress(stress);
   }
   dodge(e, x, y) {
     if (e.dodged) return; e.dodged = true;
